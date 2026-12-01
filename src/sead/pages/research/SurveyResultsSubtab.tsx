@@ -202,7 +202,7 @@ function SurveyResultsView({ survey }: { survey: Survey }) {
           </div>
           <ActivityFilter survey={survey} roster={filterRoster(roster ?? [], "", trigger)} value={activityId} onChange={setActivityId} />
           <ExportResponses load={loadActivitySheet(survey.id, resultsActivity, resultsTrigger)}
-            note="Finished responses only, one row each, with the scholar's contact email when on file. Follows the activity and 'How it was asked' choices above." />
+            note="Finished responses only, one row each, with the Scholar ID, name and (when on file) contact email. Follows the activity and 'How it was asked' choices above." />
           <GatingRosterSection key={`${survey.id}:${activityId}:${trigger}`} surveyId={survey.id} onChanged={reload} roster={roster === null ? null : filterRoster(roster, activityId, trigger)} showActivity={activityId === RECONSIDERATION || (!activityId && (survey.activities.length > 1 || survey.triggers?.reconsideration === true))} />
           <DeletedResponses key={survey.id} surveyId={survey.id} version={version} onRestored={reload} />
         </>

@@ -59,6 +59,16 @@ await test("the spreadsheet opens with those columns on a 'CEDO PORTAL Responses
   assert.ok(Math.abs(M.excelSerial("2026-09-15T06:05:09Z") - 46280.5869) < 0.001);
 });
 
+await test("an activity survey's export starts with Scholar ID and Scholar Name, repeated on every PDF page; without them the layout is as before", async () => {
+  const named = M.activityForm({ ...activity, responses: [{ ...activity.responses[0], scholarId: "S-001", scholarName: "Cruz, Juan" }] });
+  assert.deepEqual(named.headers.slice(0, 4), ["Scholar ID", "Scholar Name", "Timestamp", "Email Address"]);
+  assert.deepEqual(named.rows[0].slice(0, 3), ["S-001", "Cruz, Juan", { date: "2026-09-15T06:05:09Z" }]);
+  assert.deepEqual([M.pdfRepeated(named.headers), M.pdfRepeated(sheet.headers), M.pdfRepeated(["Timestamp", "Q"])], [[0, 1], [1], [0]]);
+  const grid = await M.readXlsx(await M.buildFormXlsx(named));
+  assert.deepEqual([grid[1][0], grid[1][1]], ["S-001", "Cruz, Juan"]);
+  assert.ok(M.buildFormPdf(named).getNumberOfPages() >= 1);
+});
+
 await test("the PDF holds every column across its pages, repeats the email on each, and writes unusual punctuation plainly", () => {
   const wide = { title: "Wide – survey", headers: ["Timestamp", "Email Address", ...Array.from({ length: 48 }, (_, i) => `Statement number ${i + 1} about staying in school`)], rows: Array.from({ length: 45 }, (_, r) => [{ date: "2026-09-15T06:05:09Z" }, `s${r}@example.test`, ...Array(48).fill(5)]) };
   const widths = M.pdfWidths(wide);

@@ -16,6 +16,9 @@ do $$ begin
   if to_regprocedure('public.survey_delete_response(uuid,text,uuid,text)') is null then
     raise exception 'STOPPED, nothing changed: run supabase_migration_survey_delete_response.sql first.';
   end if;
+  if exists (select 1 from pg_proc where proname = 'research_survey_export' and prosrc like '%scholarId%') then
+    raise exception 'STOPPED, nothing changed: a newer version is installed (supabase_migration_survey_export_scholar.sql).';
+  end if;
 end $$;
 
 create or replace function public.research_survey_export(

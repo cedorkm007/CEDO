@@ -6,7 +6,7 @@ import { downloadBlob, fetchExportData } from "@/mysurveys/results/exportSurvey"
 import { exportFileBase } from "@/mysurveys/results/exportTable";
 import { XLSX_MIME } from "@/mysurveys/results/xlsxWriter";
 
-type Loaded = { ok: true; sheet: FormSheet } | { ok: false; error: string };
+type Loaded = { ok: true; sheet: FormSheet; warning?: string } | { ok: false; error: string };
 type Progress = (done: number, total: number) => void;
 
 /** A Survey Tools survey, a page at a time (supabase_migration_survey_export.sql). */
@@ -24,7 +24,8 @@ export const loadActivitySheet = (surveyId: string, activityId: string | null, t
     progress(Math.min(all.responses.length, d.total), d.total);
     if (all.responses.length >= d.total || d.responses.length === 0) break;
   }
-  return { ok: true, sheet: activityForm(all) };
+  const unnamed = all.responses.length > 0 && all.responses[0].scholarId === undefined;
+  return { ok: true, sheet: activityForm(all), warning: unnamed ? "The Scholar ID and Scholar Name columns are missing: run the database update supabase_migration_survey_export_scholar.sql." : undefined };
 };
 
 /** A My Surveys survey (its own export data, plus the consent question's wording). */
@@ -60,7 +61,7 @@ export function ExportResponses({ load, note }: { load: (progress: Progress) => 
           const { buildFormPdf } = await import("@/lib/surveyFormPdf");
           buildFormPdf(r.sheet).save(`${base}.pdf`);
         }
-        setMessage({ ok: true, text: `Exported ${r.sheet.rows.length} response${r.sheet.rows.length === 1 ? "" : "s"}.` });
+        setMessage({ ok: !r.warning, text: `Exported ${r.sheet.rows.length} response${r.sheet.rows.length === 1 ? "" : "s"}.${r.warning ? ` ${r.warning}` : ""}` });
       }
     } catch {
       setMessage({ ok: false, text: "The export failed. Please try again." });
