@@ -4,7 +4,7 @@
 -- RUN THIS IN THE BRIDGING SUPABASE PROJECT ONLY, after the Phase 1 and Phase 2 files. Safe to run twice. Undo: undo_bridging_phase3_setup.sql
 --
 --   * A daily quest is open only on its date. Students may retake it that day as often as they like; the best score counts.
---   * A weekly or monthly test is taken once. The correct answers are shown after the student submits it.
+--   * A weekly or monthly test is taken once. The score shows when it is submitted; the correct answers and explanations only after the test closes.
 --   * Every answer is saved as it is given, and keeps the wording the student saw even if the question is edited later.
 --   * Students can only see their own answers and scores, and never a correct answer before they have answered. All times are Philippine time.
 -- ─────────────────────────────────────────────────────────────
@@ -35,6 +35,8 @@ create table if not exists public.bridging_quiz_attempts (
   started_at timestamptz not null default now(),
   finished_at timestamptz
 );
+-- tests: when the answers may be seen (the closing time when the test was started; a later change of the closing time counts instead)
+alter table public.bridging_quiz_attempts add column if not exists answers_at timestamptz;
 create index if not exists bridging_quiz_attempts_mine on public.bridging_quiz_attempts (student_id, set_id);
 create index if not exists bridging_quiz_attempts_set on public.bridging_quiz_attempts (set_id);
 -- never two unfinished tries of the same set, and never two tries at all of a test
@@ -195,10 +197,10 @@ begin
   v_total := public._bridging_set_size(s.id);
   if v_total = 0 then raise exception 'There are no questions here yet.'; end if;
   begin
-    insert into public.bridging_quiz_attempts (student_id, set_id, kind, level, subject_key, tier, test_type, title, quest_date, total)
+    insert into public.bridging_quiz_attempts (student_id, set_id, kind, level, subject_key, tier, test_type, title, quest_date, total, answers_at)
     values (me.user_id, s.id, s.kind, s.level, s.subject_key, s.tier, s.test_type,
             case s.kind when 'quest' then s.set_label else public._bridging_test_title(s.title, s.test_type) end,
-            case s.kind when 'quest' then (s.opens_at at time zone 'Asia/Manila')::date end, v_total)
+            case s.kind when 'quest' then (s.opens_at at time zone 'Asia/Manila')::date end, v_total, case s.kind when 'test' then s.closes_at end)
     returning id into v_id;
   exception when unique_violation then          -- two taps at the same moment
     select a.id into v_id from public.bridging_quiz_attempts a where a.student_id = me.user_id and a.set_id = s.id order by a.started_at desc limit 1;
@@ -216,19 +218,24 @@ end; $$;
 -- One try with its questions. The correct answer and explanation are included only where the student may see them.
 create or replace function public.bridging_attempt(p_attempt uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare me public.bridging_profiles%rowtype := public._bridging_student(); a public.bridging_quiz_attempts%rowtype; s public.bridging_sets%rowtype; v_open boolean := false;
+declare me public.bridging_profiles%rowtype := public._bridging_student(); a public.bridging_quiz_attempts%rowtype; s public.bridging_sets%rowtype;
+  v_open boolean := false; v_answers_at timestamptz; v_all boolean;
 begin
   perform public._bridging_finish_due(me.user_id);
   select * into a from public.bridging_quiz_attempts x where x.id = p_attempt and x.student_id = me.user_id;
   if not found then raise exception 'That was not found.'; end if;
   select * into s from public.bridging_sets x where x.id = a.set_id;
   if found then v_open := public._bridging_set_open(s); end if;
+  v_answers_at := coalesce(s.closes_at, a.answers_at);
+  -- every answer: a finished quest, or a finished test that has closed
+  v_all := a.finished_at is not null and (a.kind = 'quest' or coalesce(v_answers_at <= now(), false));
   return jsonb_build_object('id', a.id, 'setId', a.set_id, 'kind', a.kind, 'title', a.title, 'subject', a.subject_key, 'tier', a.tier,
     'date', to_char(a.quest_date, 'YYYY-MM-DD'), 'total', a.total, 'finished', a.finished_at is not null,
     'correct', case when a.finished_at is not null or a.kind = 'quest' then a.correct end,
     'open', v_open, 'closesAt', s.closes_at,
+    'revealed', v_all, 'answersAt', case when a.kind = 'test' and not v_all then v_answers_at end,
     'items', (select coalesce(jsonb_agg(jsonb_build_object('position', i.position, 'body', v.body, 'imagePath', v.image_path, 'choices', v.choices, 'chosen', i.chosen)
-        || case when a.finished_at is not null or (a.kind = 'quest' and i.chosen is not null)
+        || case when v_all or (a.kind = 'quest' and i.chosen is not null)
              then jsonb_build_object('answer', v.correct, 'explanation', v.explanation, 'isCorrect', coalesce(i.chosen = v.correct, false))
              else '{}'::jsonb end
         order by i.position), '[]'::jsonb)

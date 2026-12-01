@@ -88,6 +88,7 @@ export function Tests() {
               {t.state === "upcoming" && t.opensAt ? ` · opens ${manilaWhen(t.opensAt)}` : ""}
               {t.state === "open" && t.closesAt ? ` · until ${manilaWhen(t.closesAt)}` : ""}</p>
             {t.attempt?.finished && <p className="text-[13.5px] font-bold text-green-700">Your score: {t.attempt.correct}/{t.attempt.total} ({percent(t.attempt.correct ?? 0, t.attempt.total)}%)</p>}
+            {t.attempt?.finished && t.state === "open" && <p className="text-[12.5px] text-slate-500">Answers appear after it closes.</p>}
           </div>
           {t.attempt?.finished
             ? <Link to={`/play/${t.attempt.id}`} className="min-h-11 rounded-xl border border-[#1e3a5f]/25 px-4 py-2.5 text-[15px] font-bold text-[#1e3a5f]">Review</Link>
@@ -100,7 +101,7 @@ export function Tests() {
   );
   return (
     <div className="space-y-4">
-      <Heading note="Each test is taken once. You see the correct answers after you submit it.">Tests</Heading>
+      <Heading note="Each test is taken once. Your score shows when you submit; the correct answers appear after the test closes.">Tests</Heading>
       <ErrorText>{begin.error}</ErrorText>
       {!data ? <Waiting error={error} retry={() => void reload()} /> : data.length === 0 ? <Card><p className="text-[14.5px] text-slate-600">No tests yet. Weekly and monthly tests appear here when CEDO schedules them.</p></Card> : (
         <>

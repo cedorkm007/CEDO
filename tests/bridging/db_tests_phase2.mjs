@@ -168,7 +168,8 @@ const day = (await r("select bridging_admin_sets('quest', 'g7') r"))[0];
 const oneDay = day.date === "2027-01-01" && new Date(day.opensAt).toISOString() === "2026-12-31T16:00:00.000Z" && new Date(day.closesAt).toISOString() === "2027-01-01T16:00:00.000Z";
 const twin = await saveSet({ kind: "quest", subject: "math", level: "g7", tier: "easy", setLabel: " day 1", questionIds: [] });
 const wrongTier = await saveSet({ kind: "quest", subject: "math", level: "g7", tier: "difficult", setLabel: "Day 1", questionIds: [id] });
-const test = await saveSet({ kind: "test", level: "g7", testType: "weekly_pre", title: "Week 1 pre-test", questionIds: [id], status: "published" });
+const endless = await saveSet({ kind: "test", level: "g7", testType: "weekly_pre", title: "Week 1 pre-test", questionIds: [id], status: "published" });
+const test = await saveSet({ kind: "test", level: "g7", testType: "weekly_pre", title: "Week 1 pre-test", questionIds: [id], status: "published", closesAt: "2090-01-01T00:00:00Z" });
 const delPublished = await attempt("authenticated", adminUser, "select bridging_admin_delete_set($1)", [test.rows?.[0].r]);
 await admin("select bridging_admin_delete_question($1)", [id]);
 const afterDelete = await r("select bridging_admin_sets('test') r");
@@ -185,7 +186,7 @@ const gone = (await q("select to_regclass('public.bridging_questions') is null a
 const meAfter = (await as("authenticated", sid, "select bridging_me() r"))[0].r;
 const redo = await file("bridging_sql/bridging_phase2_setup.sql");
 check("5 a quest publishes only with published questions and a date, and is open that day only; a test cannot close before it opens; several sets publish at once with their questions; deleting a question keeps its wording for old answers; undo removes Phase 2 and keeps the accounts",
-  bulkOk && !drafts.ok && !noDate.ok && /date/.test(noDate.msg) && !backwards.ok && good.ok && oneDay && !twin.ok && !wrongTier.ok && test.ok && !delPublished.ok && afterDelete[0].questionIds.length === 0 && versionsKept === 2
+  !endless.ok && /closing time/.test(endless.msg) && bulkOk && !drafts.ok && !noDate.ok && /date/.test(noDate.msg) && !backwards.ok && good.ok && oneDay && !twin.ok && !wrongTier.ok && test.ok && !delPublished.ok && afterDelete[0].questionIds.length === 0 && versionsKept === 2
   && undo.ok && gone.a && gone.b && gone.c === 2 && meAfter && meAfter.mustChangePassword === undefined && redo.ok,
   `${bulkOk} ${JSON.stringify(pub)} ${drafts.msg} ${good.msg ?? ""} ${twin.ok} ${wrongTier.ok} ${test.msg ?? ""} ${versionsKept} ${undo.msg ?? ""} ${JSON.stringify(gone)} ${redo.msg ?? ""}`);
 

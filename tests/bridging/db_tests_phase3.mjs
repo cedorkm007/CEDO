@@ -113,7 +113,9 @@ await answer(juan, t1, 1, "B"); await answer(juan, t1, 2, "A");
 const during = await view(juan, t1);
 const listedOpen = await S(juan, "select bridging_tests() r");
 await as("authenticated", juan, "select bridging_submit($1)", [t1]);
-const done = await view(juan, t1);
+// submitted while the test is still open: the score, but no answers
+const early = await view(juan, t1);
+const earlyOk = early.finished && early.correct === 2 && early.revealed === false && !!early.answersAt && !/because|isCorrect|"answer"|"explanation"/.test(JSON.stringify(early)) && early.items[0].chosen === "B";
 const second = await start(juan, test);
 const change = await answer(juan, t1, 3, "A");
 // ana leaves hers unsubmitted until it closes
@@ -121,14 +123,15 @@ const t2 = (await start(ana, test)).rows[0].r;
 await answer(ana, t2, 2, "A");
 await db.query("update bridging_sets set closes_at = now() - interval '1 second' where id = $1", [test]);
 const late = await attempt("authenticated", ana, "select bridging_submit($1)", [t2]);
+const done = await view(juan, t1);                 // closed now: juan sees the answers too
 const lateView = await view(ana, t2);
 const listedAfter = await S(juan, "select bridging_tests() r");
-check("4 a test is taken once; no result is shown until it is submitted; afterwards every answer and explanation can be reviewed; one left unsubmitted at closing time counts what was saved",
-  JSON.stringify(saved) === '{"chosen":"A"}' && during.correct === null && !/because|isCorrect/.test(JSON.stringify(during)) && during.items[0].chosen === "B"
+check("4 a test is taken once; submitting shows the score; answers and explanations appear only after the test closes; one left unsubmitted at closing time counts what was saved",
+  earlyOk && done.revealed === true && lateView.revealed === true && JSON.stringify(saved) === '{"chosen":"A"}' && during.correct === null && !/because|isCorrect/.test(JSON.stringify(during)) && during.items[0].chosen === "B"
   && listedOpen.map(x => x.state).join() === "open,upcoming" && listedOpen[0].attempt.finished === false && listedOpen[0].attempt.correct === null
   && done.finished === true && done.correct === 2 && done.items[2].answer === "A" && done.items[2].chosen === null && !second.ok && /already taken/.test(second.msg) && !change.ok
   && lateView.finished === true && lateView.correct === 1 && listedAfter.find(x => x.setId === test).attempt.correct === 2,
-  `${JSON.stringify(saved)} ${JSON.stringify(listedOpen)} ${done.correct} ${second.msg} ${late.msg} ${lateView.correct}`);
+  `${earlyOk} ${JSON.stringify(early).slice(0, 300)} ${JSON.stringify(saved)} ${JSON.stringify(listedOpen)} ${done.correct} ${second.msg} ${late.msg} ${lateView.correct}`);
 
 // the practice content file: today's quests and a test, can be run again and removed without touching anything else
 const counts = async () => (await q("select (select count(*)::int from bridging_sets) s, (select count(*)::int from bridging_questions) q"))[0];

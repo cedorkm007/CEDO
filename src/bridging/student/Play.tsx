@@ -14,12 +14,14 @@ const Question = ({ item }: { item: api.Item }) => (
   </>
 );
 
-/** The choices. `shown` = the result is known: the right one is green, a wrong pick is red, and nothing can be changed. */
+/** The choices. `shown` = nothing can be changed. When the right answer is known it is green and a wrong pick red; otherwise only the pick is marked. */
 function Choices({ item, picked, shown, onPick, disabled }: { item: api.Item; picked: string; shown: boolean; onPick: (key: string) => void; disabled?: boolean }) {
   return (
     <div role="radiogroup" aria-label="Answers" className="space-y-2">
       {item.choices.map(c => {
-        const right = shown && c.key === item.answer, wrong = shown && item.chosen === c.key && c.key !== item.answer, on = !shown && picked === c.key;
+        const known = shown && item.answer !== undefined;
+        const right = known && c.key === item.answer, wrong = known && item.chosen === c.key && c.key !== item.answer;
+        const on = shown ? !known && item.chosen === c.key : picked === c.key;
         return (
           <button key={c.key} type="button" role="radio" aria-checked={shown ? item.chosen === c.key : on} disabled={shown || disabled} onClick={() => onPick(c.key)}
             className={`flex w-full items-start gap-2.5 rounded-xl border-2 px-3.5 py-3 text-left text-[15.5px] text-slate-800 ${right ? "border-green-500 bg-green-50" : wrong ? "border-red-400 bg-red-50" : on ? "border-[#1e3a5f] bg-amber-50" : "border-slate-200 enabled:hover:border-[#f4c430]"}`}>
@@ -95,19 +97,20 @@ export function Play({ subjectName }: { subjectName: (key: string | null) => str
           <p className="text-4xl font-bold text-[#1e3a5f]">{correct}/{data.total}</p>
           <p className="text-[15px] font-bold text-slate-600">{percent(correct, data.total)}%</p>
           {quest && data.open && <p className="mt-1 text-[13px] text-slate-500">You can try again today. Your best score counts.</p>}
+          {!data.revealed && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[13.5px] text-slate-700">The correct answers and explanations appear {data.answersAt ? <>after the test closes, <b>{manilaWhen(data.answersAt)}</b></> : "after the test closes"}.</p>}
         </Card>
         <ErrorText>{error}</ErrorText>
         <div className="flex flex-wrap gap-2">
           {quest && data.open && data.setId && <Button variant="gold" disabled={busy} onClick={() => void again()}>Try again</Button>}
           <Button variant="ghost" onClick={() => navigate(back)}>Done</Button>
         </div>
-        <h2 className="text-[15px] font-bold text-white">Review</h2>
+        <h2 className="text-[15px] font-bold text-white">{data.revealed ? "Review" : "Your answers"}</h2>
         {data.items.map((item, i) => (
           <Card key={item.position} className="space-y-3">
             <p className="text-[12px] font-bold uppercase text-slate-500">Question {i + 1} of {data.total}</p>
             <Question item={item} />
             <Choices item={item} picked="" shown onPick={() => {}} />
-            <Explanation item={item} />
+            {item.answer !== undefined ? <Explanation item={item} /> : !item.chosen && <p className="text-[13.5px] text-slate-500">You did not answer this one.</p>}
           </Card>
         ))}
       </div>

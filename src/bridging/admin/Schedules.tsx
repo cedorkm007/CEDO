@@ -57,7 +57,7 @@ function Editor({ start, subjects, onClose, onSaved }: { start: Draft; subjects:
           ? <TextInput label="Date of the quest" type="date" value={d.date} onChange={v => set({ date: v })} hint="Open only that day, midnight to midnight (Philippine time)." />
           : <>
             <TextInput label="Opens (empty: as soon as published)" type="datetime-local" value={d.opens} onChange={v => set({ opens: v })} />
-            <TextInput label="Closes (empty: stays open)" type="datetime-local" value={d.closes} onChange={v => set({ closes: v })} />
+            <TextInput label="Closes" type="datetime-local" value={d.closes} onChange={v => set({ closes: v })} hint="Needed to publish. Students see the answers after this time." />
           </>}
       </div>
       <div className="space-y-2">

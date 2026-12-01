@@ -38,6 +38,8 @@ export interface Item {
 export interface Attempt {
   id: string; setId: string | null; kind: "quest" | "test"; title: string; subject: string | null; tier: string | null; date: string | null; total: number;
   finished: boolean; correct: number | null; open: boolean; closesAt: string | null; items: Item[];
+  /** false for a submitted test that has not closed yet: the score is known, the answers are not shown. */
+  revealed: boolean; answersAt: string | null;
 }
 export const attempt = (id: string) => rpc<Attempt>("bridging_attempt", { p_attempt: id });
 export interface Marked { chosen: string; answer?: string; explanation?: string; isCorrect?: boolean; finished?: boolean; correct?: number }
