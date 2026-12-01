@@ -1,5 +1,5 @@
 // The PDF of a FormSheet: the same table on landscape A4. A survey has more columns than a page is wide, so the columns continue on following
-// pages; every page repeats "No." and the Email Address (or Timestamp), so a row can be followed across pages.
+// pages; every page repeats "No." and the Scholar ID and Name (otherwise the Email Address or Timestamp), so a row can be followed across pages.
 import { jsPDF } from "jspdf";
 import { cellText, type FormSheet } from "./surveyForm";
 
@@ -14,6 +14,8 @@ const MARGIN = 8, FONT = 7, LINE = 3, PAD = 1.2, HEADER_LINES = 10, CELL_LINES =
 /** Column widths in mm: short scale columns narrow, long questions and written answers wider. */
 export function pdfWidths(sheet: FormSheet): number[] {
   return sheet.headers.map((header, c) => {
+    if (header === "Scholar ID") return 24;
+    if (header === "Scholar Name") return 40;
     if (header === "Timestamp") return 26;
     if (header === "Email Address") return 42;
     const longest = sheet.rows.reduce((max, row) => Math.max(max, cellText(row[c]).length), 0);
@@ -37,14 +39,21 @@ export function pdfPages(widths: number[], repeated: number[], usable: number): 
   return groups.map(g => [...g].sort((a, b) => a - b));
 }
 
+/** The columns printed again on every page. */
+export function pdfRepeated(headers: string[]): number[] {
+  const who = [headers.indexOf("Scholar ID"), headers.indexOf("Scholar Name")].filter(i => i >= 0);
+  if (who.length) return who;
+  const email = headers.indexOf("Email Address");
+  return [email >= 0 ? email : 0];
+}
+
 export function buildFormPdf(sheet: FormSheet, exportedAt = new Date()): jsPDF {
   const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
   const pageWidth = pdf.internal.pageSize.getWidth(), pageHeight = pdf.internal.pageSize.getHeight();
   const widths = pdfWidths(sheet);
   const NO = 9;
-  const email = sheet.headers.indexOf("Email Address");
   const usable = pageWidth - MARGIN * 2 - NO;
-  const groups = pdfPages(widths, [email >= 0 ? email : 0], usable);
+  const groups = pdfPages(widths, pdfRepeated(sheet.headers), usable);
   const lines = (text: string, width: number, max: number): string[] => {
     const all = pdf.splitTextToSize(pdfSafe(text), width - PAD * 2) as string[];
     return all.length > max ? [...all.slice(0, max - 1), `${all[max - 1].slice(0, -3)}...`] : all;

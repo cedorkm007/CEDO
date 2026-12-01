@@ -53,6 +53,7 @@ check("3 the undo file puts the old behaviour back (the uploader is the consulta
   undo.ok && old[0].ok && !("consultant" in old[0]) && after[0].consulted_by === COUNSELOR && kept === 5, `${undo.msg ?? ""} ${JSON.stringify(old)} ${kept}`);
 
 // ── Survey export ──
+const back = await file("undo_survey_export_scholar.sql");   // the demo database already has the newest version
 const x1 = await file("supabase_migration_survey_export.sql"), x2 = await file("supabase_migration_survey_export.sql");
 await q("update scholars set contact_email = 'one@example.test' where id = $1", [s1.id]);
 const activity = (await q("insert into sdp_activities (name, category, activity_type, credits, all_year_levels, date_time) values ('EXP', 'community_service', 'one_time', 1, true, now()) returning id"))[0].id;
@@ -82,10 +83,20 @@ check("4 research staff get finished responses only, with the questions in order
   && all.responses.some(r => r.email === "one@example.test") && manual.total === 1 && page2.responses.length === 1 && page2.total === 2 && refused.every(r => !r.ok),
   `${x1.msg ?? ""} ${JSON.stringify(all).slice(0, 500)} ${manual.total}`);
 
+// who answered: the newer file adds Scholar ID and name, and the older one then refuses to run over it
+const n1 = await file("supabase_migration_survey_export_scholar.sql"), n2 = await file("supabase_migration_survey_export_scholar.sql");
+const named = await exp();
+const stale = await file("supabase_migration_survey_export.sql");
+const who = await q("select scholar_id_number n, last_name || ', ' || first_name name from scholars where scholar_id_number = $1", [s1.n]);
+const namedOk = back.ok && n1.ok && n2.ok && named.total === 2 && named.responses.some(r => r.scholarId === s1.n && r.scholarName === who[0].name) && !("scholarId" in all.responses[0])
+  && !stale.ok && /newer version/.test(stale.msg) && !(await attempt(PLAIN, "select research_survey_export($1)", [S])).ok;
+
 await as(RESEARCH, "select survey_delete_response($1, $2, $3, null)", [S, s1.n, activity]);
 const afterDelete = await exp();
+const undoName = await file("undo_survey_export_scholar.sql");
+const unnamed = await exp();
 const undoX = await file("undo_survey_export.sql");
-check("5 a deleted response leaves the export, and the undo file removes the function", afterDelete.total === 1 && undoX.ok && (await q("select to_regprocedure('public.research_survey_export(uuid,uuid,text,integer,integer)') is null x"))[0].x, `${afterDelete.total} ${undoX.msg ?? ""}`);
+check("5 the newer file adds Scholar ID and name (and can be undone); a deleted response leaves the export, and the undo file removes the function", namedOk && undoName.ok && !("scholarId" in unnamed.responses[0]) && afterDelete.total === 1 && undoX.ok && (await q("select to_regprocedure('public.research_survey_export(uuid,uuid,text,integer,integer)') is null x"))[0].x, `${namedOk} ${n1.msg ?? ""} ${stale.msg} ${JSON.stringify(named.responses)} ${afterDelete.total} ${undoX.msg ?? ""}`);
 
 console.log(`${passed} passed${failed ? `, ${failed} FAILED` : ""}`);
 await db.close();
