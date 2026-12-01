@@ -130,4 +130,18 @@ test("only a staff account with the tag (and its code, when it has one) becomes 
   assert.ok(reset.json.password.length >= 12 && !reset.json.warning);
 });
 
+// ── Phase 3 ──
+const P = await bundle("src/bridging/student/studentLogic.ts");
+test("the month calendar marks done, half-done, missed and today; scores, buttons and the next question", () => {
+  const grid = P.monthGrid("2027-01-15", [{ date: "2027-01-04", sets: 3, done: 3 }, { date: "2027-01-05", sets: 3, done: 1 }, { date: "2027-01-06", sets: 3, done: 0 }, { date: "2027-01-15", sets: 1, done: 0 }]);
+  const cell = d => grid.flat().find(c => c?.day === d);
+  assert.deepEqual([grid.length, grid[0].slice(0, 5), grid[0][5].day, grid.flat().filter(Boolean).length], [6, [null, null, null, null, null], 1, 31]);
+  assert.deepEqual([4, 5, 6, 7, 15].map(d => cell(d).state), ["all", "some", "missed", "none", "todo"]);
+  assert.deepEqual([cell(15).today, cell(4).today, P.monthName("2027-01-15")], [true, false, "January 2027"]);
+  assert.deepEqual([P.percent(2, 3), P.percent(0, 0)], [67, 0]);
+  assert.deepEqual([{ tries: 0, resume: null }, { tries: 2, resume: null }, { tries: 2, resume: "x" }].map(P.questButton), ["Start", "Try again", "Continue"]);
+  const items = [{ chosen: "A" }, { chosen: null }, { chosen: "B" }, { chosen: null }];
+  assert.deepEqual([P.firstUnanswered(items), P.nextUnanswered(items, 1), P.nextUnanswered(items, 3), P.nextUnanswered([{ chosen: "A" }], 0)], [1, 3, 1, -1]);
+});
+
 console.log(`${passed} passed`);
