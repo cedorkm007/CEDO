@@ -12,6 +12,7 @@ import {
   fetchCounselingStaffOptions, fetchMyStaffName, createReferral, fetchReferralById, fetchReferralReasons, isReasonReferralAvailable, createReasonReferral, type ReferralReason,
   forwardReferralToDivisionHead, approveReferral, requestReferralReconsideration, fetchSignatureUrl,
 } from "../referralApi";
+import { ConsultationTypeEditor } from "../appointments/ConsultationTypeEditor";
 
 export type ReferralFormMode = "create" | "counsel" | "approve" | "view";
 
@@ -208,6 +209,8 @@ export function ReferralFormPanel({
       <SubjectMatrix label="Lacking Grades"
         rows={mode === "create" ? lackingGrades : referral?.lackingGrades ?? []}
         onChange={setLackingGrades} readOnly={mode !== "create"} />
+
+      {mode === "view" && referral && (referral.status === "awaiting_booking" || referral.status === "booked") && <ConsultationTypeEditor referralId={referral.id} />}
 
       <div>
         {fieldLabel(mode === "create" && reasonMode ? "Reason for Consultation" : "Refer To")}

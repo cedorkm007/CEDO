@@ -6,6 +6,7 @@ import { fetchSlotPrefill, fetchSlotReferrer, fetchSlotScholarInfo, markSlot, se
 import { gwaLine, infoText } from "@/lib/bookingInfo";
 import { ModalShell } from "../components/SeadUiShell";
 import { AddDailyRecordModal } from "../components/AddDailyRecordModal";
+import { ConsultationTypeEditor } from "./ConsultationTypeEditor";
 
 /** One booked appointment: who, what case, and the actions — Attended (opens the pre-filled Daily Record) or No-show. */
 export function SlotDetailModal({ slot, onClose, onChanged }: { slot: CalendarSlot; onClose: () => void; onChanged: () => Promise<void> }) {
@@ -91,6 +92,7 @@ export function SlotDetailModal({ slot, onClose, onChanged }: { slot: CalendarSl
 
       {slot.state === "booked" && (
         <div className="pt-3">
+          <div className="mb-3"><ConsultationTypeEditor slotId={slot.slotId} onChanged={() => void onChanged()} /></div>
           <div className="flex flex-wrap gap-2">
             <button onClick={() => void mark("attended")} disabled={busy !== null} className="inline-flex items-center gap-1.5 rounded-lg bg-green-800 px-4 py-2 text-[14px] font-bold text-white hover:bg-green-900 disabled:opacity-60">
               {busy === "attended" ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <CheckCircle2 size={15} aria-hidden="true" />} Attended
