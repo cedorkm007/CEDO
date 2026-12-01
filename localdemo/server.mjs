@@ -154,7 +154,7 @@ export async function startServer({ db, port = 54321, log = () => {}, openFuncti
     const who = caller(req);
     // functions another demo brings with it, callable without signing in (the Bridging registration)
     if (openFunctions[name]) {
-      try { const out = await openFunctions[name](body, String(req.socket.remoteAddress ?? "unknown")); return json(res, out.status, out.json); }
+      try { const out = await openFunctions[name](body, String(req.socket.remoteAddress ?? "unknown"), String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "")); return json(res, out.status, out.json); }
       catch (e) { return json(res, 500, { error: String(e.message ?? e) }); }
     }
     if (name === "storage-tool-public") return await storageToolPublic(req, res, body);   // no sign-in: the public upload page

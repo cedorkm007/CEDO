@@ -104,6 +104,11 @@ export const STAFF_TOOL_TAGS: StaffToolTag[] = [
     description: "A personal, private file storage (folders, upload, preview, download) with sharing for upload.",
   },
   {
+    key: "bridging_admin",
+    label: "Bridging Administrator",
+    description: "Runs the Kagay-anon Bridging Application (/bridging/admin): question bank and schedules, schools, teacher approval, student and teacher accounts, announcements and its privacy settings. The person signs in there with this staff account.",
+  },
+  {
     key: "scholar_renewal_evaluator",
     label: "Scholar Renewal Evaluator",
     description: "Opens renewal windows, reviews renewal applications, accepts or declines late ones, confirms every renewal, and decides INC cases after the deadline.",

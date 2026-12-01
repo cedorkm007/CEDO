@@ -1,9 +1,11 @@
 // scripts/bridgingdemo/start.mjs — try /bridging on this computer with a throwaway database. Nothing here can reach the real projects.
 //   node scripts/bridgingdemo/start.mjs        then open  http://127.0.0.1:5173/bridging
 // Everything entered is forgotten when it stops. One approved test teacher exists: username test.teacher, password Teacher#Demo26
+// One test staff administrator for /bridging/admin: username test.admin, password Admin#Demo2026
+// (Here the staff accounts of the main website are stand-ins in the same throwaway database.)
 import { createServer } from "vite";
-import { openBridgingDb, bridgingRegisterStandIn } from "./db.mjs";
-import { startServer } from "../../localdemo/server.mjs";
+import { openBridgingDb, bridgingRegisterStandIn, bridgingAdminStandIn, addDemoStaff } from "./db.mjs";
+import { startServer, hasVerifiedFactor } from "../../localdemo/server.mjs";
 import { ANON_KEY, hashPassword } from "../../localdemo/jwt.mjs";
 import { ROOT } from "../../localdemo/build.mjs";
 
@@ -23,7 +25,17 @@ await db.query("insert into bridging_teacher_levels (teacher_id, level) select $
 await db.query("insert into bridging_teacher_subjects (teacher_id, subject_key) values ($1, 'math')", [teacher]);
 await db.query("insert into bridging_consents (user_id, notice_version) values ($1, 1)", [teacher]);
 
-await startServer({ db, port: API_PORT, log: m => console.error(m), openFunctions: { "bridging-register": await bridgingRegisterStandIn(db) } });
+await addDemoStaff(db, { username: "test.admin", password: "Admin#Demo2026" });
+// the function signs the administrator in the same way the real one does: through the sign-in service
+const signIn = async (email, password) => {
+  const r = await fetch(`http://127.0.0.1:${API_PORT}/auth/v1/token?grant_type=password`, { method: "POST", headers: { "content-type": "application/json", apikey: ANON_KEY }, body: JSON.stringify({ email, password }) });
+  const out = await r.json();
+  return r.ok ? out : { error: out.msg ?? "sign-in failed" };
+};
+await startServer({ db, port: API_PORT, log: m => console.error(m), openFunctions: {
+  "bridging-register": await bridgingRegisterStandIn(db),
+  "bridging-admin": await bridgingAdminStandIn(db, { signIn, hasTwoStep: hasVerifiedFactor }),
+} });
 const vite = await createServer({ root: ROOT, server: { host: "127.0.0.1", port: WEB_PORT, strictPort: true }, logLevel: "warn" });
 await vite.listen();
 console.log(`Bridging demo running:  http://127.0.0.1:${WEB_PORT}/bridging`);

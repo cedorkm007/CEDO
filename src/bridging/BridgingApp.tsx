@@ -1,15 +1,21 @@
 // Root of the Kagay-anon Bridging Application (/bridging). A separate app with its own database: see src/bridging/api.ts.
-import { useCallback, useEffect, useState } from "react";
-import { BrowserRouter, Navigate, NavLink, Route, Routes, useNavigate } from "react-router";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
 import { BookOpen, ClipboardList, Home as HomeIcon, User } from "lucide-react";
-import { acceptNotice, configured, db, fetchMe, fetchOptions, signOut, type Me, type Options } from "./api";
-import { consentPayload, consentProblem, emptyConsent } from "./logic";
-import { AuthShell, Button, Card, ErrorText, Logo } from "./ui";
+import { acceptNotice, changePassword, configured, db, fetchMe, fetchOptions, passwordChanged, signOut, type Me, type Options } from "./api";
+import { consentPayload, consentProblem, emptyConsent, passwordProblem } from "./logic";
+import { AuthShell, Button, Card, ErrorText, Logo, PasswordInput } from "./ui";
+import type { AdminMe } from "./admin/adminApi";
 import { SignIn } from "./pages/SignIn";
 import { Register } from "./pages/Register";
 import { Profile } from "./pages/Profile";
 import { ConsentForm } from "./pages/Consent";
 import { Home, Materials, Quest, TeacherHome, Tests } from "./pages/Screens";
+
+// the administrator screens are downloaded only when someone opens /bridging/admin
+const AdminSignIn = lazy(() => import("./admin/AdminSignIn"));
+const AdminApp = lazy(() => import("./admin/AdminApp"));
+const isStaffAccount = (email: string | undefined) => !!email && email.startsWith("staff-");
 
 export function BridgingApp() {
   return <BrowserRouter basename="/bridging"><Root /></BrowserRouter>;
@@ -17,12 +23,13 @@ export function BridgingApp() {
 
 const Waiting = ({ text }: { text: string }) => <AuthShell><p className="text-center text-[15px] text-white/80">{text}</p></AuthShell>;
 
-type State = { kind: "loading" } | { kind: "failed" } | { kind: "signedOut" } | { kind: "signedIn"; me: Me | null };
+type State = { kind: "loading" } | { kind: "failed" } | { kind: "signedOut" } | { kind: "signedIn"; me: Me | null } | { kind: "admin"; admin: AdminMe };
 
 function Root() {
   const [options, setOptions] = useState<Options | null>(null);
   const [state, setState] = useState<State>({ kind: "loading" });
   const navigate = useNavigate();
+  const onAdminPath = useLocation().pathname.startsWith("/admin");
 
   const load = useCallback(async () => {
     const [opts, { data }] = await Promise.all([fetchOptions(), db.auth.getSession()]);
@@ -30,6 +37,14 @@ function Root() {
     setOptions(opts);
     if (!data.session) { setState({ kind: "signedOut" }); return; }
     const me = await fetchMe();
+    if (me === null && isStaffAccount(data.session.user.email)) {
+      const { fetchAdminMe } = await import("./admin/adminApi");
+      const admin = await fetchAdminMe();
+      if (admin) { setState({ kind: "admin", admin }); return; }
+      await db.auth.signOut({ scope: "local" });       // the administrator sign-in ran out
+      setState({ kind: "signedOut" });
+      return;
+    }
     setState(me === undefined ? { kind: "failed" } : { kind: "signedIn", me });
   }, []);
 
@@ -62,9 +77,20 @@ function Root() {
       <Routes>
         <Route path="/" element={<SignIn onSignedIn={() => void arrive()} onRegister={() => navigate("/register")} />} />
         <Route path="/register" element={<Register options={options} onBack={() => navigate("/")} onDone={() => void arrive()} />} />
-        <Route path="/admin/*" element={<AdminSoon />} />
+        <Route path="/admin/*" element={<Suspense fallback={<Waiting text="Loading…" />}><AdminSignIn onSignedIn={() => void load()} /></Suspense>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+    );
+  }
+
+  if (state.kind === "admin") {
+    if (!onAdminPath) return <Navigate to="/admin" replace />;
+    return (
+      <Suspense fallback={<Waiting text="Loading…" />}>
+        <Routes>
+          <Route path="/admin/*" element={<AdminApp me={state.admin} subjects={options.subjects} onSignOut={() => void signOut().then(() => navigate("/admin", { replace: true }))} />} />
+        </Routes>
+      </Suspense>
     );
   }
 
@@ -76,6 +102,12 @@ function Root() {
   if (me.status === "deactivated") {
     return <AuthShell><Card className="space-y-3 text-center"><p className="text-[15px] text-slate-700">This account has been deactivated. Please contact CEDO.</p><Button className="w-full" onClick={() => void leave()}>Sign out</Button></Card></AuthShell>;
   }
+  // someone signed in as a student or teacher opened the administrator address
+  if (onAdminPath) {
+    return <AuthShell title="Administrator"><Card className="space-y-3 text-center"><p className="text-[15px] text-slate-700">You are signed in as a {me.role}. Sign out first to use the administrator sign-in.</p>
+      <Button className="w-full" onClick={() => void signOut()}>Sign out</Button><Button variant="ghost" className="w-full" onClick={() => navigate("/home", { replace: true })}>Back to the application</Button></Card></AuthShell>;
+  }
+  if (me.mustChangePassword) return <NewPassword me={me} onDone={() => void load()} onSignOut={() => void leave()} />;
   if (me.needsConsent) return <AgreeAgain me={me} options={options} onDone={() => void load()} onSignOut={() => void leave()} />;
 
   const student = me.role === "student";
@@ -95,17 +127,40 @@ function Root() {
           <Route path="/teacher/*" element={<TeacherHome me={me} />} />
         )}
         <Route path="/profile" element={profile} />
-        <Route path="/admin/*" element={<AdminSoon />} />
         <Route path="*" element={<Navigate to={student ? "/home" : "/teacher"} replace />} />
       </Routes>
     </Shell>
   );
 }
 
-function AdminSoon() {
+/** After an administrator reset the password: the temporary one has to be replaced before anything else. */
+function NewPassword({ me, onDone, onSignOut }: { me: Me; onDone: () => void; onSignOut: () => void }) {
+  const [password, setPassword] = useState("");
+  const [again, setAgain] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    const problem = passwordProblem(password, me.role, me.username) || (password !== again ? "The two passwords are not the same." : "");
+    if (problem) { setError(problem); return; }
+    setBusy(true);
+    const changed = await changePassword(password);
+    const noted = changed.ok === false ? changed : await passwordChanged();
+    setBusy(false);
+    if (noted.ok === false) setError(noted.error); else onDone();
+  }
   return (
-    <AuthShell title="Administrator">
-      <Card><p className="text-[15px] text-slate-700">The administrator tools arrive in the next phase. CEDO staff with the Bridging administrator role will sign in here.</p></Card>
+    <AuthShell title="Choose a new password">
+      <Card>
+        <form className="space-y-4" onSubmit={e => void save(e)}>
+          <p className="text-[14px] text-slate-700">You signed in with a temporary password. Choose your own to continue.</p>
+          <PasswordInput label="New password" value={password} onChange={v => { setPassword(v); setError(""); }} autoComplete="new-password" />
+          <PasswordInput label="Type it again" value={again} onChange={v => { setAgain(v); setError(""); }} autoComplete="new-password" />
+          <ErrorText>{error}</ErrorText>
+          <Button type="submit" className="w-full" disabled={busy}>Save and continue</Button>
+          <Button variant="ghost" className="w-full" onClick={onSignOut}>Sign out</Button>
+        </form>
+      </Card>
     </AuthShell>
   );
 }
