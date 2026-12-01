@@ -19,6 +19,7 @@ async function as(uid, sql, params = []) {
   });
 }
 const attempt = async (uid, sql, params = []) => { try { return { ok: true, rows: await as(uid, sql, params) }; } catch (e) { return { ok: false, msg: String(e.message) }; } };
+await db.exec(read("undo_consultation_bulk_consultant.sql"));   // this test is about the file without the newer Consultant column
 await db.exec(read(FILE)); await db.exec(read(FILE));      // twice: safe
 const COUNSELOR = seedId("staff:demo.counselor"), PLAIN = seedId("staff:demo.plain");
 const num = n => `TEST-${String(n).padStart(4, "0")}`;

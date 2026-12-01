@@ -13,6 +13,9 @@
 begin;
 
 do $$ begin
+  if to_regprocedure('public.counseling_bulk_consultants()') is not null then
+    raise exception 'STOPPED, nothing changed: the Consultant column update is already in place, so this older file must not be run again.';
+  end if;
   if to_regclass('public.scholar_counseling_records') is null or to_regprocedure('public.is_scholar_counseling_staff()') is null then
     raise exception 'STOPPED, nothing changed: run the Scholar Consultation files first.';
   end if;

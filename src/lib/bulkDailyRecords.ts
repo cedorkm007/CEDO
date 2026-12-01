@@ -6,14 +6,14 @@
 // and says what it cannot read.
 // ─────────────────────────────────────────────────────────────
 
-/** The columns of the template, in order. Only the Scholar ID and the Date Visited are needed; the others may be left empty. */
-export const BULK_TEMPLATE_HEADERS = ["Scholar ID Number", "Date Visited", "Status", "Visit Type", "Failed Subject(s)", "Findings", "Staff Recommendations"] as const;
+/** The columns of the template, in order. Only the Scholar ID and the Date Visited are needed; the others may be left empty (an empty Consultant = the person uploading). */
+export const BULK_TEMPLATE_HEADERS = ["Scholar ID Number", "Date Visited", "Consultant", "Status", "Visit Type", "Failed Subject(s)", "Findings", "Staff Recommendations"] as const;
 /** A first example row, clearly marked, that the import ignores. */
-export const BULK_TEMPLATE_EXAMPLE = ["EXAMPLE (delete this row)", "2026-09-15", "Regular", "Office", "Calculus 2", "Struggling with the schedule", "Weekly check-in"] as const;
+export const BULK_TEMPLATE_EXAMPLE = ["EXAMPLE (delete this row)", "2026-09-15", "Juan Dela Cruz", "Regular", "Office", "Calculus 2", "Struggling with the schedule", "Weekly check-in"] as const;
 export const BULK_MAX_ROWS = 2000;
 
 /** What is sent to the database for one row (the names the function reads). */
-export interface BulkRowInput { id: string; date: string; status: string; visit_type: string; failed: string; findings: string; recommendations: string }
+export interface BulkRowInput { id: string; date: string; consultant: string; status: string; visit_type: string; failed: string; findings: string; recommendations: string }
 export interface BulkParsedRow {
   /** The row number in the spreadsheet (the header is row 1). */
   rowNumber: number;
@@ -26,6 +26,7 @@ const norm = (h: string) => h.trim().toLowerCase().replace(/[\s_]+/g, " ").repla
 const COLUMN_NAMES: Record<keyof BulkRowInput, string[]> = {
   id: ["scholar id number", "scholar id", "scholar id no", "scholar no", "id number", "id no", "id", "student id", "student no"],
   date: ["date visited", "date", "date of visit", "visit date", "date of consultation", "consultation date"],
+  consultant: ["consultant", "consultant name", "name of consultant", "consulted by"],
   status: ["status", "scholarship status"],
   visit_type: ["visit type", "type of visit", "visit"],
   failed: ["failed subject", "failed subject(s)", "failed subjects", "failed", "subjects failed"],
@@ -79,7 +80,7 @@ export function parseDailyRecordGrid(grid: string[][]): { rows: BulkParsedRow[];
   if (first < 0) return { rows: [], headerError: "The file is empty.", skippedExample: 0 };
   const headers = grid[first].map(c => norm(c ?? ""));
   const col = (k: keyof BulkRowInput) => headers.findIndex(h => normNames[k].includes(h));
-  const idx = { id: col("id"), date: col("date"), status: col("status"), visit_type: col("visit_type"), failed: col("failed"), findings: col("findings"), recommendations: col("recommendations") };
+  const idx = { id: col("id"), date: col("date"), consultant: col("consultant"), status: col("status"), visit_type: col("visit_type"), failed: col("failed"), findings: col("findings"), recommendations: col("recommendations") };
   if (idx.id === -1) return { rows: [], headerError: 'The file needs a "Scholar ID Number" column (the first row must be the column names).', skippedExample: 0 };
   if (idx.date === -1) return { rows: [], headerError: 'The file needs a "Date Visited" column.', skippedExample: 0 };
   const at = (r: string[], i: number) => (i === -1 ? "" : (r[i] ?? "").trim());
@@ -94,7 +95,7 @@ export function parseDailyRecordGrid(grid: string[][]): { rows: BulkParsedRow[];
     const date = dateText ? parseFlexibleDate(dateText) : "";
     rows.push({
       rowNumber: i + 1,
-      input: { id, date: date ?? dateText, status: at(r, idx.status), visit_type: at(r, idx.visit_type), failed: at(r, idx.failed), findings: at(r, idx.findings), recommendations: at(r, idx.recommendations) },
+      input: { id, date: date ?? dateText, consultant: at(r, idx.consultant), status: at(r, idx.status), visit_type: at(r, idx.visit_type), failed: at(r, idx.failed), findings: at(r, idx.findings), recommendations: at(r, idx.recommendations) },
       problem: date === null ? `The date "${dateText.slice(0, 30)}" cannot be read. Write it like 2026-09-15 or 09/15/2026.` : null,
     });
   }
@@ -102,7 +103,7 @@ export function parseDailyRecordGrid(grid: string[][]): { rows: BulkParsedRow[];
 }
 
 /** The answer of the database for one row (counseling_bulk_records). */
-export interface BulkRowResult { i: number; ok: boolean; duplicate: boolean; error: string | null; scholarId: string | null; name: string | null; status: string | null; visitType: string | null; date: string | null }
+export interface BulkRowResult { i: number; ok: boolean; duplicate: boolean; error: string | null; scholarId: string | null; name: string | null; status: string | null; visitType: string | null; date: string | null; consultant: string | null }
 
 export type BulkRowState = "ready" | "duplicate" | "error";
 /** Where a row stands once the database has looked at it (or, before that, what the file alone shows). */

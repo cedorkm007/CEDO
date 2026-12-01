@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X, Upload, AlertTriangle, CheckCircle2, FileSpreadsheet, Download, Loader2 } from "lucide-react";
-import { checkOrAddBulkRecords } from "../scholarCounselingApi";
+import { checkOrAddBulkRecords, fetchBulkConsultants } from "../scholarCounselingApi";
 import { parseCsv } from "../csvUtils";
 import { buildXlsx, readXlsx } from "@/lib/xlsxLite";
 import {
@@ -14,7 +14,7 @@ async function downloadTemplate() {
   const bytes = await buildXlsx({
     name: "Daily Records",
     rows: [BULK_TEMPLATE_HEADERS.map(h => ({ value: h, style: "header" as const })), [...BULK_TEMPLATE_EXAMPLE]],
-    widths: [26, 16, 16, 14, 24, 40, 40],
+    widths: [26, 16, 26, 16, 14, 24, 40, 40],
   });
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: XLSX_MIME }));
   const a = document.createElement("a");
@@ -42,6 +42,8 @@ export function BulkDailyRecordsModal({ onClose, onDone }: { onClose: () => void
   const [importing, setImporting] = useState<{ done: number; total: number } | null>(null);
   const [onlyProblems, setOnlyProblems] = useState(false);
   const [outcome, setOutcome] = useState<{ added: number; skipped: number; failed: { rowNumber: number; message: string }[] } | null>(null);
+  const [consultants, setConsultants] = useState<{ name: string; username: string }[]>([]);
+  useEffect(() => { void fetchBulkConsultants().then(setConsultants); }, []);
 
   const counts = summarize(rows, results);
 
@@ -76,7 +78,7 @@ export function BulkDailyRecordsModal({ onClose, onDone }: { onClose: () => void
   async function handleAdd() {
     const ready = rows.filter(r => rowState(r, results.get(r.rowNumber)).state === "ready");
     if (ready.length === 0) return;
-    if (!window.confirm(`Add ${ready.length.toLocaleString()} daily record${ready.length === 1 ? "" : "s"}${counts.error > 0 ? ` (the ${counts.error} row${counts.error === 1 ? "" : "s"} with a problem will not be added)` : ""}? They are saved with your name as the staff who consulted, and cannot be undone from here.`)) return;
+    if (!window.confirm(`Add ${ready.length.toLocaleString()} daily record${ready.length === 1 ? "" : "s"}${counts.error > 0 ? ` (the ${counts.error} row${counts.error === 1 ? "" : "s"} with a problem will not be added)` : ""}? Each is saved under its Consultant (your name where the file leaves it empty), and cannot be undone from here.`)) return;
     setError(""); setImporting({ done: 0, total: ready.length });
     const r = await checkOrAddBulkRecords(ready.map(x => ({ rowNumber: x.rowNumber, input: x.input })), false, (done, total) => setImporting({ done, total }));
     setImporting(null);
@@ -126,12 +128,21 @@ export function BulkDailyRecordsModal({ onClose, onDone }: { onClose: () => void
               <p className="text-[14px] text-slate-800 mb-1">Add many <strong>past</strong> daily records at once from a spreadsheet. One row is one visit.</p>
               <ol className="list-decimal pl-5 text-[13.5px] text-slate-700 mb-3 space-y-0.5">
                 <li>Download the Excel template and fill in one row per visit (you can also use your own file if it has the same column names).</li>
-                <li>Only <strong>Scholar ID Number</strong> and <strong>Date Visited</strong> are needed. Status (empty = the scholar's current status), Visit Type (Office, KSB Client or Home Visit; empty = Office), Failed Subject(s), Findings and Staff Recommendations are optional.</li>
+                <li>Only <strong>Scholar ID Number</strong> and <strong>Date Visited</strong> are needed. <strong>Consultant</strong> (a name or username; empty = you), Status (empty = the scholar's current status), Visit Type (Office, KSB Client or Home Visit; empty = Office), Failed Subject(s), Findings and Staff Recommendations are optional.</li>
                 <li>Dates can be written 2026-09-15 or 09/15/2026. Records of the future are refused. A visit that is already recorded is skipped, so the same file can be uploaded twice safely.</li>
               </ol>
               <div className="mb-4 flex flex-wrap items-center gap-3">
                 <button onClick={() => void downloadTemplate()} className="inline-flex items-center gap-1.5 rounded-lg border border-[#062444]/25 bg-white px-3 py-2 text-[13.5px] font-semibold text-[#062444] hover:bg-[#f7f9fc]"><Download size={14} aria-hidden="true" /> Download Excel template</button>
               </div>
+
+              {consultants.length > 0 && (
+                <details className="mb-4 rounded-lg border border-[#e6ecf5] bg-[#f8fafd] px-3 py-2 text-[13px] text-slate-700">
+                  <summary className="cursor-pointer font-semibold text-[#062444]">Names you can write in the Consultant column ({consultants.length})</summary>
+                  <ul className="mt-2 max-h-32 overflow-y-auto">
+                    {consultants.map(c => <li key={c.username}>{c.name || c.username} <span className="text-slate-500">· username: {c.username}</span></li>)}
+                  </ul>
+                </details>
+              )}
 
               <div className="border-2 border-dashed border-[#062444]/15 rounded-xl px-4 py-5 text-center mb-4">
                 <input ref={fileInput} type="file" accept=".xlsx,.csv,text/csv" className="hidden" aria-label="Choose the file of daily records" onChange={e => { const f = e.target.files?.[0]; if (f) void handleFile(f); }} />
@@ -167,16 +178,17 @@ export function BulkDailyRecordsModal({ onClose, onDone }: { onClose: () => void
                         <table className="w-full text-[13px]">
                           <caption className="sr-only">The rows of the file and what will happen to each</caption>
                           <thead className="sticky top-0 bg-[#f8fafd] text-left text-slate-600">
-                            <tr><th className="px-3 py-2 font-medium">Row</th><th className="px-3 py-2 font-medium">Scholar</th><th className="px-3 py-2 font-medium">Date</th><th className="px-3 py-2 font-medium">Status</th><th className="px-3 py-2 font-medium">Visit type</th><th className="px-3 py-2 font-medium">Result</th></tr>
+                            <tr><th className="px-3 py-2 font-medium">Row</th><th className="px-3 py-2 font-medium">Scholar</th><th className="px-3 py-2 font-medium">Date</th><th className="px-3 py-2 font-medium">Consultant</th><th className="px-3 py-2 font-medium">Status</th><th className="px-3 py-2 font-medium">Visit type</th><th className="px-3 py-2 font-medium">Result</th></tr>
                           </thead>
                           <tbody>
-                            {shown.length === 0 ? <tr><td colSpan={6} className="px-3 py-6 text-center text-slate-600">Every row is ready to be added.</td></tr> : shown.map(r => {
+                            {shown.length === 0 ? <tr><td colSpan={7} className="px-3 py-6 text-center text-slate-600">Every row is ready to be added.</td></tr> : shown.map(r => {
                               const res = results.get(r.rowNumber); const st = rowState(r, res);
                               return (
                                 <tr key={r.rowNumber} className="border-t border-[#f0f3f8] align-top">
                                   <td className="px-3 py-1.5 text-slate-600 whitespace-nowrap">{r.rowNumber}</td>
                                   <td className="px-3 py-1.5 text-[#062444]">{res?.name ? <><span className="font-medium">{res.name}</span> <span className="text-slate-600">({res.scholarId})</span></> : r.input.id || "—"}</td>
                                   <td className="px-3 py-1.5 whitespace-nowrap text-slate-800">{res?.date ? dayText(res.date) : r.input.date || "—"}</td>
+                                  <td className="px-3 py-1.5 text-slate-800">{res?.consultant ?? (r.input.consultant || "You")}</td>
                                   <td className="px-3 py-1.5 text-slate-800">{res?.status ?? (r.input.status || "—")}</td>
                                   <td className="px-3 py-1.5 text-slate-800">{res?.visitType ?? (r.input.visit_type || "Office")}</td>
                                   <td className="px-3 py-1.5">{st.state === "ready" ? <span className="font-semibold text-green-800">Will be added</span> : st.state === "duplicate" ? <span className="text-slate-700">{st.message}</span> : <span className="text-red-700">{st.message}</span>}</td>

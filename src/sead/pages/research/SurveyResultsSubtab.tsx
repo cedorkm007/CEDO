@@ -5,6 +5,7 @@ import { createLivePoller, createTickGate, LIVE_INTERVAL_MS, LIVE_MIN_RELOAD_GAP
 import { useTabActive } from "@/lib/keepAlive";
 import { fetchSurveys, fetchSurveyQuestions, fetchSurveyQuestionResults, fetchSurveyGatingRoster } from "../../seadApi";
 import { SurveyResultsChart } from "../../components/SurveyResultsChart";
+import { ExportResponses, loadActivitySheet, loadMySurveySheet } from "../../components/survey/ExportResponses";
 import { usePaginatedList, ListSearchBox, ListPagination } from "@/app/components/PaginatedList";
 import { fetchSurveyList, type SurveyListItem } from "@/mysurveys/mySurveysApi";
 import { SurveyResultsPanel } from "@/mysurveys/results/SurveyResultsPanel";
@@ -72,7 +73,8 @@ export function SurveyResultsSubtab() {
           <p className="text-[12px] text-slate-500">
             From <span className="font-semibold text-[#062444]">My Surveys</span> — charts update as responses come in. Only the survey's owner and the people it is shared with can see them.
           </p>
-          <SurveyResultsPanel surveyId={selectedMySurvey.id} />
+          <ExportResponses key={selectedMySurvey.id} load={loadMySurveySheet(selectedMySurvey.id)} note="One row per response, one column per question, like a form's response sheet." />
+          <SurveyResultsPanel surveyId={selectedMySurvey.id} hideExport />
         </div>
       )}
     </div>
@@ -199,6 +201,8 @@ function SurveyResultsView({ survey }: { survey: Survey }) {
             </select>
           </div>
           <ActivityFilter survey={survey} roster={filterRoster(roster ?? [], "", trigger)} value={activityId} onChange={setActivityId} />
+          <ExportResponses load={loadActivitySheet(survey.id, resultsActivity, resultsTrigger)}
+            note="Finished responses only, one row each, with the scholar's contact email when on file. Follows the activity and 'How it was asked' choices above." />
           <GatingRosterSection key={`${survey.id}:${activityId}:${trigger}`} surveyId={survey.id} onChanged={reload} roster={roster === null ? null : filterRoster(roster, activityId, trigger)} showActivity={activityId === RECONSIDERATION || (!activityId && (survey.activities.length > 1 || survey.triggers?.reconsideration === true))} />
           <DeletedResponses key={survey.id} surveyId={survey.id} version={version} onRestored={reload} />
         </>

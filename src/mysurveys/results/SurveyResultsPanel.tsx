@@ -30,7 +30,7 @@ function formatWhen(iso: string | null): string {
  * Updates itself: Postgres changes on the survey's responses trigger a refetch
  * (throttled), with a slow poll as a safety net.
  */
-export function SurveyResultsPanel({ surveyId, showTitle = false }: { surveyId: string; showTitle?: boolean }) {
+export function SurveyResultsPanel({ surveyId, showTitle = false, hideExport = false }: { surveyId: string; showTitle?: boolean; hideExport?: boolean }) {
   const [results, setResults] = useState<SurveyResults | null>(null);
   const [layout, setLayout] = useState<ResultSections>({ sections: [], sectionOf: {} });
   const [hidden, changeHidden] = useHiddenSections(surveyId);
@@ -89,7 +89,7 @@ export function SurveyResultsPanel({ surveyId, showTitle = false }: { surveyId: 
             <SurveyStatusBadge status={survey.status} />
           </div>
           <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-slate-500">
-            {survey.responseCount > 0 && <ExportMenu surveyId={surveyId} />}
+            {!hideExport && survey.responseCount > 0 && <ExportMenu surveyId={surveyId} />}
             <span className="flex items-center gap-1.5" role="status" aria-live="polite">
               <span className="h-2 w-2 rounded-full bg-green-500" aria-hidden="true" />
               Live{updatedAt ? ` · updated ${updatedAt.toLocaleTimeString()}` : ""}
