@@ -100,15 +100,30 @@ export function Schedules({ subjects }: { subjects: Subject[] }) {
   const [edit, setEdit] = useState<Draft | null>(null);
   const [remove, setRemove] = useState<api.QuestSet | null>(null);
   const [ok, setOk] = useState("");
+  const [ticked, setTicked] = useState<string[]>([]);
+  const [publishing, setPublishing] = useState(false);
+  const [left, setLeft] = useState<string[]>([]);       // sets the bulk publish could not publish, and why
   const list = useLoad(() => api.sets(kind, level), `${kind} ${level}`);
   const rows = (list.data ?? []).filter(s => s.kind === kind);
   const subjectName = (key: string | null) => subjects.find(s => s.key === key)?.name ?? "";
   const name = (s: api.QuestSet) => (s.kind === "quest" ? `${subjectName(s.subject)} · ${s.setLabel} · ${tierLabel(s.tier)}` : s.title || testTypeLabel(s.testType));
   const draftOf = (s: api.QuestSet): Draft => ({ id: s.id, kind: s.kind, subject: s.subject ?? "", level: s.level, tier: s.tier ?? "", setLabel: s.setLabel ?? "", testType: s.testType ?? "", title: s.title,
     date: s.date ?? "", opens: toLocalInput(s.opensAt), closes: toLocalInput(s.closesAt), status: s.status, questionIds: s.questionIds });
+  const quests = kind === "quest";
+  const chosen = rows.filter(s => ticked.includes(s.id));
+  const clear = () => { setTicked([]); setLeft([]); setOk(""); };
+  async function publishTicked(): Promise<string> {
+    const out = await api.publishSets(chosen.map(s => s.id));
+    if (out.ok === false) return out.error;
+    setOk(`${out.data.sets} quest set(s) and ${out.data.questions} question(s) published.${out.data.skipped.length ? ` ${out.data.skipped.length} left out (see below).` : ""}`);
+    setLeft(out.data.skipped.map(k => { const s = rows.find(r => r.id === k.id); return `${s ? `${name(s)}, ${levelLabel(s.level)}` : "A set"}: ${k.reason}`; }));
+    setTicked([]);
+    void list.reload();
+    return "";
+  }
   const fresh = (): Draft => ({ kind, subject: "", level, tier: "", setLabel: "", testType: "", title: "", date: "", opens: "", closes: "", status: "draft", questionIds: [] });
   const tab = (k: "quest" | "test", label: string) => (
-    <button type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={`min-h-11 rounded-xl px-4 text-[14px] font-bold ${kind === k ? "bg-[#f4c430] text-[#1e3a5f]" : "bg-white/15 text-white"}`}>{label}</button>
+    <button type="button" aria-pressed={kind === k} onClick={() => { setKind(k); clear(); }} className={`min-h-11 rounded-xl px-4 text-[14px] font-bold ${kind === k ? "bg-[#f4c430] text-[#1e3a5f]" : "bg-white/15 text-white"}`}>{label}</button>
   );
   return (
     <div className="space-y-4">
@@ -116,14 +131,23 @@ export function Schedules({ subjects }: { subjects: Subject[] }) {
         <Button variant="gold" onClick={() => setEdit(fresh())}>{kind === "quest" ? "New quest set" : "New test"}</Button>
       </PageTitle>
       <div className="flex gap-2">{tab("quest", "Daily quests")}{tab("test", "Tests")}</div>
-      <Card><Select label="Level" value={level} onChange={setLevel} placeholder="All levels" options={levelOptions} /></Card>
+      <Card><Select label="Level" value={level} onChange={v => { setLevel(v); clear(); }} placeholder="All levels" options={levelOptions} /></Card>
       <ErrorText>{list.error}</ErrorText>
       <OkText>{ok}</OkText>
-      <Table heads={[kind === "quest" ? "Quest set" : "Test", "Level", "Questions", kind === "quest" ? "Date" : "Opens – closes", "Now", "Actions"]} count={rows.length} empty={list.loading ? "Loading…" : "Nothing here yet."}>
+      {left.length > 0 && <Card><p className="text-[14px] font-bold text-[#1e3a5f]">Not published</p><ul className="list-disc pl-5 text-[13.5px] text-slate-700">{left.map((t, i) => <li key={i}>{t}</li>)}</ul></Card>}
+      {quests && rows.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="gold" disabled={chosen.length === 0} onClick={() => { setOk(""); setLeft([]); setPublishing(true); }}>Publish ticked ({chosen.length})</Button>
+          <p className="text-[13px] text-white/75">Tick the quest sets you have checked. Their draft questions are published with them.</p>
+        </div>
+      )}
+      <Table heads={[...(quests ? [<input key="all" type="checkbox" aria-label="Tick all shown" checked={rows.length > 0 && chosen.length === rows.length} onChange={e => setTicked(e.target.checked ? rows.slice(0, 500).map(s => s.id) : [])} className="h-4 w-4" />] : []),
+        kind === "quest" ? "Quest set" : "Test", "Level", "Questions", kind === "quest" ? "Date" : "Opens – closes", "Now", "Actions"]} count={rows.length} empty={list.loading ? "Loading…" : "Nothing here yet."}>
         {rows.map(s => {
           const state = scheduleState(s);
           return (
             <tr key={s.id}>
+              {quests && <td><input type="checkbox" aria-label={`Tick ${name(s)}, ${levelLabel(s.level)}`} checked={ticked.includes(s.id)} onChange={e => setTicked(t => (e.target.checked ? [...t, s.id] : t.filter(x => x !== s.id)))} className="h-4 w-4" /></td>}
               <td className="font-bold text-[#1e3a5f]">{name(s)}{s.kind === "test" && s.title && <><br /><span className="font-normal text-slate-500">{testTypeLabel(s.testType)}</span></>}</td>
               <td>{levelLabel(s.level)}</td>
               <td>{s.questionIds.length}{s.drafts > 0 && <><br /><span className="text-amber-800">{s.drafts} draft</span></>}</td>
@@ -139,6 +163,11 @@ export function Schedules({ subjects }: { subjects: Subject[] }) {
           );
         })}
       </Table>
+      {publishing && (
+        <Confirm title={`Publish ${chosen.length} quest set(s)?`} yes="Publish" run={publishTicked} onClose={() => setPublishing(false)}>
+          Their draft questions are published too, and students will see each quest on its date. Sets with no date, no questions or a date that has passed are left out and listed.
+        </Confirm>
+      )}
       {edit && <Editor start={edit} subjects={subjects} onClose={() => setEdit(null)} onSaved={message => { setEdit(null); setOk(message); void list.reload(); }} />}
       {remove && (
         <Confirm title="Delete this draft?" yes="Delete" danger onClose={() => setRemove(null)}

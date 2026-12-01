@@ -173,14 +173,21 @@ const delPublished = await attempt("authenticated", adminUser, "select bridging_
 await admin("select bridging_admin_delete_question($1)", [id]);
 const afterDelete = await r("select bridging_admin_sets('test') r");
 const versionsKept = await versions();
+// several sets at once: drafts get published with their questions; sets without a date or already over are left out
+const bulk = await r("select bridging_admin_sets('quest', 'g9') r");
+const undated = (await saveSet({ kind: "quest", subject: "math", level: "g9", tier: "easy", setLabel: "No date", questionIds: [] })).rows[0].r;
+const pub = await r("select bridging_admin_publish_sets($1::uuid[]) r", [`{${[...bulk.map(x => x.id), undated].join()}}`]);
+const bulkNow = await r("select bridging_admin_sets('quest', 'g9') r");
+const bulkByStudent = await attempt("authenticated", sid, "select bridging_admin_publish_sets($1::uuid[])", [`{${undated}}`]);
+const bulkOk = pub.sets === 2 && pub.questions === 3 && pub.skipped.length === 1 && /no date/.test(pub.skipped[0].reason) && bulkNow.filter(x => x.status === "published" && x.drafts === 0).length === 2 && !bulkByStudent.ok;
 const undo = await file("bridging_sql/undo_bridging_phase2_setup.sql");
 const gone = (await q("select to_regclass('public.bridging_questions') is null a, to_regprocedure('public.bridging_admin_overview()') is null b, (select count(*)::int from bridging_profiles) c"))[0];
 const meAfter = (await as("authenticated", sid, "select bridging_me() r"))[0].r;
 const redo = await file("bridging_sql/bridging_phase2_setup.sql");
-check("5 a quest publishes only with published questions and a date, and is open that day only; a test cannot close before it opens; deleting a question keeps its wording for old answers; undo removes Phase 2 and keeps the accounts",
-  !drafts.ok && !noDate.ok && /date/.test(noDate.msg) && !backwards.ok && good.ok && oneDay && !twin.ok && !wrongTier.ok && test.ok && !delPublished.ok && afterDelete[0].questionIds.length === 0 && versionsKept === 2
+check("5 a quest publishes only with published questions and a date, and is open that day only; a test cannot close before it opens; several sets publish at once with their questions; deleting a question keeps its wording for old answers; undo removes Phase 2 and keeps the accounts",
+  bulkOk && !drafts.ok && !noDate.ok && /date/.test(noDate.msg) && !backwards.ok && good.ok && oneDay && !twin.ok && !wrongTier.ok && test.ok && !delPublished.ok && afterDelete[0].questionIds.length === 0 && versionsKept === 2
   && undo.ok && gone.a && gone.b && gone.c === 2 && meAfter && meAfter.mustChangePassword === undefined && redo.ok,
-  `${drafts.msg} ${good.msg ?? ""} ${twin.ok} ${wrongTier.ok} ${test.msg ?? ""} ${versionsKept} ${undo.msg ?? ""} ${JSON.stringify(gone)} ${redo.msg ?? ""}`);
+  `${bulkOk} ${JSON.stringify(pub)} ${drafts.msg} ${good.msg ?? ""} ${twin.ok} ${wrongTier.ok} ${test.msg ?? ""} ${versionsKept} ${undo.msg ?? ""} ${JSON.stringify(gone)} ${redo.msg ?? ""}`);
 
 console.log(`${passed} passed${failed ? `, ${failed} FAILED` : ""}`);
 await db.close();

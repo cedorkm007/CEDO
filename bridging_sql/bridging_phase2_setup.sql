@@ -689,6 +689,36 @@ begin
   return v_id;
 end; $$;
 
+-- Publishes several sets at once, with the draft questions in them. A set that cannot be published is left as it is and listed with the reason.
+create or replace function public.bridging_admin_publish_sets(p_ids uuid[])
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare s public.bridging_sets%rowtype; v_reason text; v_sets integer := 0; v_questions integer := 0; v_n integer; v_skipped jsonb := '[]'::jsonb;
+begin
+  perform public._bridging_require_admin();
+  if coalesce(cardinality(p_ids), 0) = 0 then raise exception 'Tick at least one set.'; end if;
+  if cardinality(p_ids) > 500 then raise exception 'Publish at most 500 sets at a time.'; end if;
+  for s in select * from public.bridging_sets x where x.id = any (p_ids) order by x.opens_at, x.level loop
+    v_reason := case
+      when s.kind = 'quest' and s.opens_at is null then 'It has no date yet.'
+      when s.closes_at is not null and s.closes_at <= now() then case when s.kind = 'quest' then 'Its date has passed.' else 'Its closing time has passed.' end
+      when not exists (select 1 from public.bridging_set_items i where i.set_id = s.id) then 'It has no questions.'
+    end;
+    if v_reason is not null then
+      v_skipped := v_skipped || jsonb_build_array(jsonb_build_object('id', s.id, 'reason', v_reason));
+      continue;
+    end if;
+    update public.bridging_questions q set status = 'published', updated_at = now()
+      from public.bridging_set_items i where i.set_id = s.id and q.id = i.question_id and q.status <> 'published' and q.archived_at is null;
+    get diagnostics v_n = row_count;
+    v_questions := v_questions + v_n;
+    update public.bridging_sets set status = 'published' where id = s.id and status <> 'published';
+    get diagnostics v_n = row_count;
+    v_sets := v_sets + v_n;
+  end loop;
+  perform public._bridging_log('published several sets', v_sets || ' set(s), ' || v_questions || ' question(s)', jsonb_build_object('left out', jsonb_array_length(v_skipped)));
+  return jsonb_build_object('sets', v_sets, 'questions', v_questions, 'skipped', v_skipped);
+end; $$;
+
 create or replace function public.bridging_admin_delete_set(p_id uuid)
 returns void language plpgsql security definer set search_path = public as $$
 declare v_label text;

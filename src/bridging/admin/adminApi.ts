@@ -154,3 +154,4 @@ export interface QuestSet {
 export const sets = (kind: "quest" | "test", level: string) => rpc<QuestSet[]>("bridging_admin_sets", { p_kind: kind, p_level: level || null });
 export const saveSet = (p: Record<string, unknown>) => rpc<string>("bridging_admin_save_set", { p });
 export const deleteSet = (id: string) => rpc("bridging_admin_delete_set", { p_id: id });
+export const publishSets = (ids: string[]) => rpc<{ sets: number; questions: number; skipped: { id: string; reason: string }[] }>("bridging_admin_publish_sets", { p_ids: ids });

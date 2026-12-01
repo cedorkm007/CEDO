@@ -89,7 +89,7 @@ export function Badge({ children, tone }: { children: ReactNode; tone: "green" |
   return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-bold ${look}`}>{children}</span>;
 }
 
-export function Table({ heads, children, empty, count }: { heads: string[]; children: ReactNode; empty: string; count: number }) {
+export function Table({ heads, children, empty, count }: { heads: ReactNode[]; children: ReactNode; empty: string; count: number }) {
   return (
     <Card className="overflow-x-auto p-0">
       <table className="w-full text-left text-[13.5px] text-slate-800">
