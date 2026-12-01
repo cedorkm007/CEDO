@@ -31,7 +31,7 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
 
-const widthOf = (header: string) => (header === "Timestamp" ? 18.88 : header === "Email Address" ? 26 : header.length > 40 ? 37.63 : header.length > 12 ? 18.88 : 13);
+const widthOf = (header: string) => (header === "Scholar ID" ? 16 : header === "Scholar Name" ? 30 : header === "Timestamp" ? 18.88 : header === "Email Address" ? 26 : header.length > 40 ? 37.63 : header.length > 12 ? 18.88 : 13);
 
 export function formSheetXml(sheet: FormSheet): string {
   const cellsOf = (row: FormSheet["rows"][number] | string[], r: number) => row.map((cell, c) => {

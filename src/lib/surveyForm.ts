@@ -1,5 +1,5 @@
-// Survey Results export "in the form-responses layout": one row per response; Timestamp, Email Address (when there is one), the consent question,
-// then one column per question, headed by the question itself. Scale and rating answers stay numbers. Pure functions (no browser, no database).
+// Survey Results export "in the form-responses layout": one row per response; for an activity survey the Scholar ID and Scholar Name first, then
+// Timestamp, Email Address (when there is one), the consent question, then one column per question, headed by the question itself. Scale and rating answers stay numbers. Pure functions (no browser, no database).
 import type { ExportData } from "@/mysurveys/results/exportTable";
 
 export type FormCell = { date: string } | number | string | null;
@@ -9,7 +9,8 @@ export interface FormSheet { title: string; headers: string[]; rows: FormCell[][
 export interface ActivityExport {
   survey: { title: string; requiresConsent: boolean; consentText: string };
   questions: { id: string; text: string; type: string; version: number; removed: boolean }[];
-  responses: { submittedAt: string; email: string; answers: Record<string, string | number> }[];
+  /** scholarId and scholarName come with supabase_migration_survey_export_scholar.sql. */
+  responses: { submittedAt: string; scholarId?: string; scholarName?: string; email: string; answers: Record<string, string | number> }[];
 }
 
 export const CONSENT_ANSWER = "Yes, I agree";
@@ -28,10 +29,13 @@ function questionHeaders(questions: { text: string; version: number; removed: bo
 
 export function activityForm(data: ActivityExport): FormSheet {
   const consent = data.survey.requiresConsent;
+  // left out (rather than empty) when the database does not send them yet
+  const who = data.responses.some(r => r.scholarId !== undefined);
   return {
     title: data.survey.title,
-    headers: ["Timestamp", "Email Address", ...(consent ? [data.survey.consentText.trim() || "Consent"] : []), ...questionHeaders(data.questions)],
+    headers: [...(who ? ["Scholar ID", "Scholar Name"] : []), "Timestamp", "Email Address", ...(consent ? [data.survey.consentText.trim() || "Consent"] : []), ...questionHeaders(data.questions)],
     rows: data.responses.map(r => [
+      ...(who ? [r.scholarId || null, r.scholarName || null] : []),
       { date: r.submittedAt },
       r.email || null,
       ...(consent ? [CONSENT_ANSWER] : []),
