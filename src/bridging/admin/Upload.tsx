@@ -4,7 +4,7 @@ import { Button, Card, ErrorText, OkText } from "../ui";
 import { buildXlsx, readXlsx } from "../../lib/xlsxLite";
 import { parseCsv, toCsv } from "../../sead/csvUtils";
 import * as api from "./adminApi";
-import { readUpload, TEMPLATE_EXAMPLE, TEMPLATE_HEADERS, type Subject, type UploadRow } from "./adminLogic";
+import { readUpload, showDay, TEMPLATE_EXAMPLE, TEMPLATE_HEADERS, type Subject, type UploadRow } from "./adminLogic";
 import { Badge, PageTitle, saveFile, Table, XLSX_TYPE } from "./parts";
 
 export function Upload({ subjects }: { subjects: Subject[] }) {
@@ -19,7 +19,7 @@ export function Upload({ subjects }: { subjects: Subject[] }) {
   const bad = rows.filter(r => r.error);
 
   async function template() {
-    const bytes = await buildXlsx({ name: "Questions", rows: [TEMPLATE_HEADERS.map(v => ({ value: v, style: "header" as const })), TEMPLATE_EXAMPLE], widths: [14, 12, 18, 10, 12, 44, 14, 14, 14, 14, 14, 14, 15, 44] });
+    const bytes = await buildXlsx({ name: "Questions", rows: [TEMPLATE_HEADERS.map(v => ({ value: v, style: "header" as const })), TEMPLATE_EXAMPLE], widths: [14, 12, 18, 10, 14, 12, 44, 14, 14, 14, 14, 14, 14, 15, 44] });
     saveFile("bridging-questions-template.xlsx", bytes as BlobPart, XLSX_TYPE);
   }
 
@@ -53,7 +53,7 @@ export function Upload({ subjects }: { subjects: Subject[] }) {
     setBusy("");
     if (out.ok === false) { setError(`Nothing was saved. ${out.error}`); return; }
     setSaved(true);
-    setOk(`${out.data.saved} question(s) saved as drafts. Review and publish them in the Question bank; rows with a Set / Day were added to that quest set under Schedules, where you give it its date.`);
+    setOk(`${out.data.saved} question(s) saved as drafts. Review and publish them in the Question bank; rows with a Set / Day or a Quest date were put in their quest set under Schedules, where you publish it.`);
   }
 
   function report() {
@@ -67,7 +67,8 @@ export function Upload({ subjects }: { subjects: Subject[] }) {
         <Button variant="gold" onClick={() => void template()}>Download the template</Button>
       </PageTitle>
       <Card className="space-y-3">
-        <p className="text-[14px] text-slate-700">One question per row. Subject: Mathematics, Science, English or ICT. Level: Grade 7 … Grade 12, College 1st Year …, ALS – Junior High School. Tier: Easy, Intermediate or Difficult. Correct answer: the letter (A–F). Topic and Set / Day are optional.</p>
+        <p className="text-[14px] text-slate-700">One question per row. Subject: Mathematics, Science, English or ICT. Level: Grade 7 … Grade 12, College 1st Year …, ALS – Junior High School. Tier: Easy, Intermediate or Difficult. Correct answer: the letter (A–F). Topic, Set / Day and Quest date are optional.</p>
+        <p className="text-[14px] text-slate-700">Quest date: write it like 2027-01-05. The quest is open only on that day. Rows with the same subject, level, tier and Set / Day form one quest set; leave Set / Day empty to name it by its date.</p>
         <input type="file" accept=".xlsx,.csv" aria-label="Choose the file" disabled={!!busy} onChange={e => { void choose(e.target.files?.[0]); e.target.value = ""; }} className="text-[14px]" />
         {fileName && <p className="text-[13px] text-slate-500">{fileName}</p>}
         {busy && <p role="status" className="text-[14px] font-bold text-[#1e3a5f]">{busy}</p>}
@@ -86,11 +87,12 @@ export function Upload({ subjects }: { subjects: Subject[] }) {
         )}
       </Card>
       {rows.length > 0 && (
-        <Table heads={["Row", "Question", "Result"]} count={shown.length} empty="No rows.">
+        <Table heads={["Row", "Question", "Quest date", "Result"]} count={shown.length} empty="No rows.">
           {shown.map(r => (
             <tr key={r.line}>
               <td>{r.line}</td>
               <td className="line-clamp-2">{r.question}</td>
+              <td className="whitespace-nowrap">{showDay(r.data.date)}</td>
               <td>{r.error ? <><Badge tone="red">Error</Badge> <span className="text-red-700">{r.error}</span></> : <Badge tone="green">{saved ? "Saved" : "Ready"}</Badge>}</td>
             </tr>
           ))}

@@ -141,11 +141,19 @@ const afterDry = await countQ();
 const done = await imp(rows, false);
 const afterSave = await countQ();
 const sets = await r("select bridging_admin_sets('quest', 'g7') r");
+// quest dates: one per quest set, none in the past; without a set name the date names it
+const dated = (body, set, date) => question({ body, set, date, level: "g9" });
+const plan = [dated("Q1", "Week 1", "2090-01-05"), dated("Q2", "Week 1", "2090-01-06"), dated("Q3", "", "2090-01-07"), dated("Q4", "Week 1", ""), dated("Q5", "Old", "2020-01-01"), dated("Q6", "Bad", "2090-02-30")];
+const planDry = await imp(plan, true);
+await imp(plan.filter((_, i) => planDry.rows[i].ok), false);
+const g9 = await r("select bridging_admin_sets('quest', 'g9') r");
+const again = await imp([dated("Q7", "Week 1", "2090-03-01")], true);
+const datesOk = planDry.rows.map(x => x.ok).join() === "true,false,true,true,false,false" && g9.map(x => `${x.setLabel}:${x.date}:${x.questionIds.length}`).join() === "2090-01-07:2090-01-07:1,Week 1:2090-01-05:2" && /another date/.test(again.rows[0].error);
 const found = await r("select bridging_admin_questions($1) r", [JSON.stringify({ subject: "math", search: "3 + 3" })]);
-check("4 an incomplete question is refused; changing the wording keeps the old version, changing only the tier does not add one; a bulk file is checked without saving, then only the ready rows are saved into their quest set",
-  bad.every(b => !b.ok) && same === 1 && two === 2 && old === "What is 2 + 2?" && published === 1 && dry.saved === 0 && afterDry === 1 && dry.rows.map(x => x.ok).join() === "true,true,false,false,false"
+check("4 an incomplete question is refused; changing the wording keeps the old version, changing only the tier does not add one; a bulk file is checked without saving, then only the ready rows are saved into their quest set, with its date",
+  datesOk && bad.every(b => !b.ok) && same === 1 && two === 2 && old === "What is 2 + 2?" && published === 1 && dry.saved === 0 && afterDry === 1 && dry.rows.map(x => x.ok).join() === "true,true,false,false,false"
   && done.saved === 2 && afterSave === 3 && sets.length === 1 && sets[0].setLabel === "Day 1" && sets[0].questionIds.length === 2 && sets[0].drafts === 2 && found.total === 1 && found.topics[0].name === "Integers",
-  `${bad.map(b => b.ok).join()} ${same} ${two} ${published} ${JSON.stringify(dry)} ${done.saved} ${afterSave} ${JSON.stringify(sets)}`);
+  `${datesOk} ${JSON.stringify(planDry.rows)} ${JSON.stringify(g9.map(x => [x.setLabel, x.date]))} ${bad.map(b => b.ok).join()} ${same} ${two} ${published} ${JSON.stringify(dry)} ${done.saved} ${afterSave} ${JSON.stringify(sets)}`);
 
 // 5. quests and tests with open and close dates; deleting; undo
 const saveSet = p => attempt("authenticated", adminUser, "select bridging_admin_save_set($1) r", [JSON.stringify(p)]);

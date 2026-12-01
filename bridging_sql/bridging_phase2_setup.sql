@@ -557,13 +557,15 @@ begin
   perform public._bridging_log('deleted question', v_body);
 end; $$;
 
--- Bulk upload. Every row: subject, level, topic, set, tier, body, choices, correct, explanation (the website turns the file into these).
+-- Bulk upload. Every row: subject, level, topic, set, date, tier, body, choices, correct, explanation (the website turns the file into these).
+-- A quest date ("2027-01-05") dates the row's quest set; without a Set / Day name the date is the name.
 -- With p_dry_run = true nothing is saved. Saving stores all the ready rows together, or none of them.
 create or replace function public.bridging_admin_import(p_rows jsonb, p_dry_run boolean default true)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_admin public.bridging_admins%rowtype := public._bridging_require_admin();
   e record; v_out jsonb := '[]'::jsonb; v_problem text; v_key text; v_seen text[] := '{}'; v_saved integer := 0; v_id uuid; v_set uuid; v_label text; v_item jsonb;
+  v_day text; v_date date; v_set_key text; v_set_date date; v_days jsonb := '{}'::jsonb; v_today date := (now() at time zone 'Asia/Manila')::date;
 begin
   if p_rows is null or jsonb_typeof(p_rows) <> 'array' then raise exception 'The rows must be a list.'; end if;
   if jsonb_array_length(p_rows) > 2000 then raise exception 'At most 2,000 questions can be uploaded at a time. Please split the file.'; end if;
@@ -572,6 +574,25 @@ begin
     v_problem := public._bridging_question_problem(v_item);
     if v_problem is null and char_length(btrim(coalesce(v_item ->> 'topic', ''))) > 120 then v_problem := 'The topic name is too long.'; end if;
     if v_problem is null and char_length(btrim(coalesce(v_item ->> 'set', ''))) > 60 then v_problem := 'The set / day name is too long.'; end if;
+    -- the quest date, and the quest set it belongs to
+    v_day := btrim(coalesce(v_item ->> 'date', '')); v_date := null; v_set_key := null;
+    v_label := coalesce(nullif(btrim(coalesce(v_item ->> 'set', '')), ''), nullif(v_day, ''));
+    if v_problem is null and v_day <> '' then
+      begin
+        if v_day ~ '^\d{4}-\d{2}-\d{2}$' then v_date := v_day::date; end if;
+      exception when others then v_date := null;
+      end;
+      if v_date is null then v_problem := 'Write the quest date like 2027-01-05.';
+      elsif v_date < v_today then v_problem := 'That quest date has already passed.';
+      else
+        v_set_key := concat_ws('|', v_item ->> 'subject', v_item ->> 'level', v_item ->> 'tier', lower(v_label));
+        select (s.opens_at at time zone 'Asia/Manila')::date into v_set_date from public.bridging_sets s
+          where s.kind = 'quest' and s.subject_key = v_item ->> 'subject' and s.level = v_item ->> 'level' and s.tier = v_item ->> 'tier' and lower(btrim(s.set_label)) = lower(v_label);
+        if v_set_date is not null and v_set_date <> v_date then v_problem := 'That quest set already has another date (' || to_char(v_set_date, 'Mon FMDD, YYYY') || '). Use another Set / Day name.';
+        elsif v_days ? v_set_key and v_days ->> v_set_key <> v_day then v_problem := 'Rows of the same quest set have different dates.';
+        end if;
+      end if;
+    end if;
     if v_problem is null then
       v_key := (v_item ->> 'subject') || '|' || (v_item ->> 'level') || '|' || lower(btrim(v_item ->> 'body'));
       if v_key = any (v_seen) then v_problem := 'The same question appears earlier in this file.';
@@ -579,16 +600,22 @@ begin
                     where q.archived_at is null and q.subject_key = v_item ->> 'subject' and q.level = v_item ->> 'level' and lower(btrim(v.body)) = lower(btrim(v_item ->> 'body'))) then
         v_problem := 'This question is already in the question bank.';
       end if;
+    end if;
+    if v_problem is null then
       v_seen := v_seen || v_key;
+      if v_set_key is not null then v_days := v_days || jsonb_build_object(v_set_key, v_day); end if;
     end if;
     if v_problem is null and not coalesce(p_dry_run, true) then
       v_id := public._bridging_store_question(v_item, null, v_admin.display_name);
       v_saved := v_saved + 1;
-      v_label := nullif(btrim(coalesce(v_item ->> 'set', '')), '');
       if v_label is not null then
         select s.id into v_set from public.bridging_sets s where s.kind = 'quest' and s.subject_key = v_item ->> 'subject' and s.level = v_item ->> 'level' and s.tier = v_item ->> 'tier' and lower(btrim(s.set_label)) = lower(v_label);
         if v_set is null then
           insert into public.bridging_sets (kind, subject_key, level, tier, set_label) values ('quest', v_item ->> 'subject', v_item ->> 'level', v_item ->> 'tier', v_label) returning id into v_set;
+        end if;
+        if v_date is not null then
+          update public.bridging_sets set opens_at = v_date::timestamp at time zone 'Asia/Manila', closes_at = (v_date + 1)::timestamp at time zone 'Asia/Manila'
+            where id = v_set and opens_at is null;
         end if;
         insert into public.bridging_set_items (set_id, question_id, position) values (v_set, v_id, coalesce((select max(position) from public.bridging_set_items where set_id = v_set), 0) + 1);
       end if;

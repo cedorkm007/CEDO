@@ -51,8 +51,8 @@ export function questionProblem(q: QuestionDraft): string {
 }
 
 // ── Bulk upload ──────────────────────────────────────────────
-export const TEMPLATE_HEADERS = ["Subject", "Level", "Topic", "Set / Day", "Tier", "Question", "Choice A", "Choice B", "Choice C", "Choice D", "Choice E", "Choice F", "Correct answer", "Explanation"];
-export const TEMPLATE_EXAMPLE = ["Mathematics", "Grade 7", "Integers", "Day 1", "Easy", "What is -3 + 5?", "-8", "-2", "2", "8", "", "", "C", "Start at -3 and move 5 steps to the right. You land on 2."];
+export const TEMPLATE_HEADERS = ["Subject", "Level", "Topic", "Set / Day", "Quest date", "Tier", "Question", "Choice A", "Choice B", "Choice C", "Choice D", "Choice E", "Choice F", "Correct answer", "Explanation"];
+export const TEMPLATE_EXAMPLE = ["Mathematics", "Grade 7", "Integers", "Day 1", "2027-01-05", "Easy", "What is -3 + 5?", "-8", "-2", "2", "8", "", "", "C", "Start at -3 and move 5 steps to the right. You land on 2."];
 
 const squash = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -77,13 +77,35 @@ export function readSubject(value: string, subjects: Subject[]): string {
 }
 export const readTier = (value: string): string => TIERS.find(t => t.key === squash(value) || squash(t.label) === squash(value))?.key ?? (squash(value) === "medium" ? "intermediate" : "");
 
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const realDay = (year: number, month: number, day: number): string => {
+  const d = new Date(Date.UTC(year, month - 1, day));
+  return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day ? d.toISOString().slice(0, 10) : "";
+};
+/**
+ * A quest date as typed in the file -> "2027-01-05". Accepts that form, "Jan 5, 2027", "5 January 2027" and a date cell of an Excel file (which arrives
+ * as a day number). Dates like 05/01/2027 are refused: they mean different days to different people. "" when empty, null when it cannot be read.
+ */
+export function readQuestDate(value: string): string | null {
+  const v = value.trim();
+  if (!v) return "";
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(v);
+  if (iso) return realDay(+iso[1], +iso[2], +iso[3]) || null;
+  const number = /^(\d{5})(\.0+)?$/.exec(v);                                   // Excel counts days from 30 December 1899
+  if (number && +number[1] >= 40000 && +number[1] < 80000) return new Date(Date.UTC(1899, 11, 30) + +number[1] * 86400000).toISOString().slice(0, 10);
+  const monthFirst = /^([a-z]+)\.?\s+(\d{1,2}),?\s+(\d{4})$/i.exec(v), dayFirst = /^(\d{1,2})[\s-]+([a-z]+)\.?[\s,-]+(\d{4})$/i.exec(v);
+  const [word, day, year] = monthFirst ? [monthFirst[1], monthFirst[2], monthFirst[3]] : dayFirst ? [dayFirst[2], dayFirst[1], dayFirst[3]] : ["", "", ""];
+  const month = MONTHS.indexOf(word.slice(0, 3).toLowerCase()) + 1;
+  return month ? realDay(+year, month, +day) || null : null;
+}
+
 export interface UploadRow {
   /** The row number in the spreadsheet, as the person sees it. */
   line: number;
   question: string;
   /** What is wrong, or "" when it can be checked by the database. */
   error: string;
-  data: { subject: string; level: string; topic: string; set: string; tier: string; body: string; choices: { key: string; text: string }[]; correct: string; explanation: string };
+  data: { subject: string; level: string; topic: string; set: string; date: string; tier: string; body: string; choices: { key: string; text: string }[]; correct: string; explanation: string };
 }
 
 /** Turns the spreadsheet (rows of text, headings first) into rows to check. Blank rows are skipped. */
@@ -94,7 +116,7 @@ export function readUpload(grid: string[][], subjects: Subject[]): { rows: Uploa
   const col = (...names: string[]) => heads.findIndex(h => names.includes(h));
   const at = {
     subject: col("subject"), level: col("level", "gradelevel", "yearlevel"), topic: col("topic"), set: col("setday", "set", "day"), tier: col("tier", "difficulty"),
-    body: col("question"), correct: col("correctanswer", "correct", "answer"), explanation: col("explanation"),
+    date: col("questdate", "date"), body: col("question"), correct: col("correctanswer", "correct", "answer"), explanation: col("explanation"),
     choices: CHOICE_KEYS.map(k => col(`choice${k.toLowerCase()}`, k.toLowerCase())),
   };
   const missing = [["Subject", at.subject], ["Level", at.level], ["Tier", at.tier], ["Correct answer", at.correct], ["Explanation", at.explanation], ["Choice A", at.choices[0]], ["Choice B", at.choices[1]]]
@@ -112,7 +134,9 @@ export function readUpload(grid: string[][], subjects: Subject[]): { rows: Uploa
     const answer = get(at.correct);
     const byLetter = choices.find(c => c.key === answer.toUpperCase());
     const correct = byLetter?.key ?? choices.find(c => c.text.toLowerCase() === answer.toLowerCase())?.key ?? "";
+    const date = readQuestDate(get(at.date));
     const data = {
+      date: date ?? "",
       subject: readSubject(get(at.subject), subjects), level: readLevel(get(at.level)), topic: get(at.topic), set: get(at.set), tier: readTier(get(at.tier)),
       body: get(at.body), choices, correct, explanation: get(at.explanation),
     };
@@ -125,6 +149,7 @@ export function readUpload(grid: string[][], subjects: Subject[]): { rows: Uploa
     else if (choices.length < 2) error = "Give 2 to 6 choices.";
     else if (!correct) error = answer ? `The correct answer "${answer}" is not one of the choices.` : "The correct answer is empty.";
     else if (!data.explanation) error = "The explanation is empty.";
+    else if (date === null) error = `The quest date "${get(at.date)}" cannot be read. Write it like 2027-01-05.`;
     rows.push({ line: r + 1, question: data.body, error, data });
   }
   return { rows, problem: rows.length === 0 ? "The file has headings but no questions." : rows.length > 2000 ? "At most 2,000 questions can be uploaded at a time. Please split the file." : "" };

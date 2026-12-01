@@ -76,10 +76,12 @@ const subjects = [{ key: "math", name: "Mathematics" }, { key: "science", name: 
 
 test("the upload file is read as people type it, and each bad row says why", () => {
   assert.deepEqual(["Grade 7", "7", "g12", "College – 1st Year", "2nd year college", "ALS - Junior High School", "ALS SHS", "Grade 6"].map(A.readLevel), ["g7", "g7", "g12", "c1", "c2", "als_jhs", "als_shs", ""]);
-  const row = ["math", "7", "Sets", "Day 1", "medium", "2+2?", "3", "4", "", "", "", "", "4", "Add."];
-  const read = A.readUpload([A.TEMPLATE_HEADERS, row, [], ["History", ...row.slice(1)], [...row.slice(0, 7), "", "9", ...row.slice(9)], [...row.slice(0, 12), "D", "x"]], subjects);
+  const row = ["math", "7", "Sets", "Day 1", "46392", "medium", "2+2?", "3", "4", "", "", "", "", "4", "Add."];
+  assert.deepEqual(["", "2027-1-5", "Jan 5, 2027", "5 January 2027", "05/01/2027", "2027-02-30"].map(A.readQuestDate), ["", "2027-01-05", "2027-01-05", "2027-01-05", null, null]);
+  const read = A.readUpload([A.TEMPLATE_HEADERS, row, [], ["History", ...row.slice(1)], [...row.slice(0, 8), "", "9", ...row.slice(10)], [...row.slice(0, 13), "D", "x"], [...row.slice(0, 4), "01/05/2027", ...row.slice(5)]], subjects);
   assert.equal(read.problem, "");
-  assert.deepEqual(read.rows.map(r => [r.line, r.error.split(" ")[0]]), [[2, ""], [4, "Unknown"], [5, "Fill"], [6, "The"]]);
+  assert.deepEqual(read.rows.map(r => [r.line, r.error.split(" ")[0]]), [[2, ""], [4, "Unknown"], [5, "Fill"], [6, "The"], [7, "The"]]);
+  assert.equal(read.rows[0].data.date, "2027-01-05");
   assert.deepEqual([read.rows[0].data.level, read.rows[0].data.tier, read.rows[0].data.correct, read.rows[0].data.choices.length], ["g7", "intermediate", "B", 2]);
   assert.match(A.readUpload([["Question", "Level"]], subjects).problem, /missing: Subject/);
 });
