@@ -91,6 +91,8 @@ test("a question is checked before saving, empty choices are dropped, and schedu
   assert.match(A.questionProblem({ ...q, correct: "B" }), /correct/);
   const now = new Date("2027-01-05T00:00:00Z"), s = (status, opensAt, closesAt) => A.scheduleState({ status, opensAt, closesAt }, now);
   assert.deepEqual([s("draft", null, null), s("published", null, null), s("published", "2027-02-01T00:00:00Z", null), s("published", null, "2027-01-01T00:00:00Z")], ["Draft", "Open now", "Not open yet", "Closed"]);
+  assert.equal(A.scheduleState({ kind: "quest", status: "published", opensAt: null, closesAt: null }, now), "No date");
+  assert.equal(A.showDay("2027-01-05"), "Jan 5, 2027");
 });
 
 if (!globalThis.crypto) globalThis.crypto = (await import("node:crypto")).webcrypto;   // older Node; the real server always has it

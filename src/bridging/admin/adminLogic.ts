@@ -141,8 +141,13 @@ export const fromLocalInput = (value: string): string => (value ? new Date(value
 export const showWhen = (iso: string | null | undefined): string =>
   iso ? new Date(iso).toLocaleString("en-PH", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "";
 
-export function scheduleState(s: { status: string; opensAt: string | null; closesAt: string | null }, now = new Date()): string {
+/** "2027-01-05" -> "Jan 5, 2027" (a calendar day, the same wherever it is read). */
+export const showDay = (date: string | null | undefined): string =>
+  date ? new Date(`${date}T00:00:00Z`).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "";
+
+export function scheduleState(s: { kind?: string; status: string; opensAt: string | null; closesAt: string | null }, now = new Date()): string {
   if (s.status !== "published") return "Draft";
+  if (s.kind === "quest" && !s.opensAt) return "No date";
   if (s.closesAt && new Date(s.closesAt) <= now) return "Closed";
   if (s.opensAt && new Date(s.opensAt) > now) return "Not open yet";
   return "Open now";

@@ -600,15 +600,17 @@ begin
 end; $$;
 
 -- ── Quest sets, tests and their schedules ──
+-- A daily quest has one date: it opens when that day starts and closes when it ends (Philippine time). A test has its own opening and closing times.
 create or replace function public.bridging_admin_sets(p_kind text default null, p_level text default null)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 begin
   perform public._bridging_require_admin();
   return (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'kind', s.kind, 'subject', s.subject_key, 'level', s.level, 'tier', s.tier, 'setLabel', s.set_label, 'testType', s.test_type,
       'title', s.title, 'opensAt', s.opens_at, 'closesAt', s.closes_at, 'status', s.status,
+      'date', case when s.kind = 'quest' then to_char(s.opens_at at time zone 'Asia/Manila', 'YYYY-MM-DD') end,
       'questionIds', (select coalesce(jsonb_agg(i.question_id order by i.position), '[]'::jsonb) from public.bridging_set_items i where i.set_id = s.id),
       'drafts', (select count(*) from public.bridging_set_items i join public.bridging_questions q on q.id = i.question_id where i.set_id = s.id and q.status <> 'published')
-    ) order by s.level, s.kind, s.subject_key, s.set_label, s.test_type, s.tier, s.opens_at), '[]'::jsonb)
+    ) order by s.kind, s.opens_at desc nulls first, s.level, s.subject_key, s.set_label, s.test_type, array_position(array['easy', 'intermediate', 'difficult'], s.tier)), '[]'::jsonb)
     from public.bridging_sets s where (p_kind is null or s.kind = p_kind) and (p_level is null or s.level = p_level));
 end; $$;
 
@@ -620,9 +622,14 @@ declare
   v_label text := case when p ->> 'kind' = 'quest' then nullif(btrim(coalesce(p ->> 'setLabel', '')), '') end;
   v_type text := case when p ->> 'kind' = 'test' then p ->> 'testType' end;
   v_opens timestamptz := nullif(p ->> 'opensAt', '')::timestamptz; v_closes timestamptz := nullif(p ->> 'closesAt', '')::timestamptz;
+  v_date date := case when p ->> 'kind' = 'quest' then nullif(p ->> 'date', '')::date end;
   v_ids uuid[]; v_bad integer;
 begin
   perform public._bridging_require_admin();
+  if v_kind = 'quest' then
+    v_opens := v_date::timestamp at time zone 'Asia/Manila';
+    v_closes := (v_date + 1)::timestamp at time zone 'Asia/Manila';
+  end if;
   if v_kind not in ('quest', 'test') or v_kind is null then raise exception 'Choose quest or test.'; end if;
   if not public._bridging_level_ok(v_level) then raise exception 'Choose the grade or year level.'; end if;
   if v_kind = 'quest' and (v_subject is null or v_tier is null or v_label is null) then raise exception 'A quest needs a subject, a day or set name and a tier.'; end if;
@@ -634,6 +641,7 @@ begin
     and (v_kind = 'test' or (q.subject_key = v_subject and q.tier = v_tier)));
   if v_bad > 0 then raise exception 'Some chosen questions are not of this subject, level or tier.'; end if;
   if v_status = 'published' then
+    if v_kind = 'quest' and v_date is null then raise exception 'Choose the date of this quest.'; end if;
     if cardinality(v_ids) = 0 then raise exception 'Add questions before publishing.'; end if;
     if exists (select 1 from public.bridging_questions q where q.id = any (v_ids) and q.status <> 'published') then raise exception 'Publish all its questions first.'; end if;
   end if;

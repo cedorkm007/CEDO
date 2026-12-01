@@ -53,7 +53,7 @@ export function Upload({ subjects }: { subjects: Subject[] }) {
     setBusy("");
     if (out.ok === false) { setError(`Nothing was saved. ${out.error}`); return; }
     setSaved(true);
-    setOk(`${out.data.saved} question(s) saved as drafts. Review and publish them in the Question bank; rows with a Set / Day were added to that quest set under Schedules.`);
+    setOk(`${out.data.saved} question(s) saved as drafts. Review and publish them in the Question bank; rows with a Set / Day were added to that quest set under Schedules, where you give it its date.`);
   }
 
   function report() {

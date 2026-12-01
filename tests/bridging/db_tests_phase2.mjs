@@ -150,10 +150,14 @@ check("4 an incomplete question is refused; changing the wording keeps the old v
 // 5. quests and tests with open and close dates; deleting; undo
 const saveSet = p => attempt("authenticated", adminUser, "select bridging_admin_save_set($1) r", [JSON.stringify(p)]);
 const quest = { id: sets[0].id, kind: "quest", subject: "math", level: "g7", tier: "easy", setLabel: "Day 1", questionIds: sets[0].questionIds };
-const drafts = await saveSet({ ...quest, status: "published" });
+const drafts = await saveSet({ ...quest, status: "published", date: "2027-01-01" });
 await r("select bridging_admin_question_status($1::uuid[], 'published') r", [`{${sets[0].questionIds.join()}}`]);
-const backwards = await saveSet({ ...quest, status: "published", opensAt: "2027-01-02T00:00:00Z", closesAt: "2027-01-01T00:00:00Z" });
-const good = await saveSet({ ...quest, status: "published", opensAt: "2027-01-01T00:00:00Z", closesAt: "2027-01-08T00:00:00Z" });
+const noDate = await saveSet({ ...quest, status: "published" });
+const backwards = await saveSet({ kind: "test", level: "g7", testType: "monthly_pre", opensAt: "2027-01-02T00:00:00Z", closesAt: "2027-01-01T00:00:00Z" });
+const good = await saveSet({ ...quest, status: "published", date: "2027-01-01", opensAt: "2020-01-01T00:00:00Z" });
+const day = (await r("select bridging_admin_sets('quest', 'g7') r"))[0];
+// that one day, midnight to midnight in the Philippines, whatever else was sent
+const oneDay = day.date === "2027-01-01" && new Date(day.opensAt).toISOString() === "2026-12-31T16:00:00.000Z" && new Date(day.closesAt).toISOString() === "2027-01-01T16:00:00.000Z";
 const twin = await saveSet({ kind: "quest", subject: "math", level: "g7", tier: "easy", setLabel: " day 1", questionIds: [] });
 const wrongTier = await saveSet({ kind: "quest", subject: "math", level: "g7", tier: "difficult", setLabel: "Day 1", questionIds: [id] });
 const test = await saveSet({ kind: "test", level: "g7", testType: "weekly_pre", title: "Week 1 pre-test", questionIds: [id], status: "published" });
@@ -165,8 +169,8 @@ const undo = await file("bridging_sql/undo_bridging_phase2_setup.sql");
 const gone = (await q("select to_regclass('public.bridging_questions') is null a, to_regprocedure('public.bridging_admin_overview()') is null b, (select count(*)::int from bridging_profiles) c"))[0];
 const meAfter = (await as("authenticated", sid, "select bridging_me() r"))[0].r;
 const redo = await file("bridging_sql/bridging_phase2_setup.sql");
-check("5 a quest publishes only with published questions and sensible dates, once per day and tier; deleting a question keeps its wording for old answers; undo removes Phase 2 and keeps the accounts",
-  !drafts.ok && !backwards.ok && good.ok && !twin.ok && !wrongTier.ok && test.ok && !delPublished.ok && afterDelete[0].questionIds.length === 0 && versionsKept === 2
+check("5 a quest publishes only with published questions and a date, and is open that day only; a test cannot close before it opens; deleting a question keeps its wording for old answers; undo removes Phase 2 and keeps the accounts",
+  !drafts.ok && !noDate.ok && /date/.test(noDate.msg) && !backwards.ok && good.ok && oneDay && !twin.ok && !wrongTier.ok && test.ok && !delPublished.ok && afterDelete[0].questionIds.length === 0 && versionsKept === 2
   && undo.ok && gone.a && gone.b && gone.c === 2 && meAfter && meAfter.mustChangePassword === undefined && redo.ok,
   `${drafts.msg} ${good.msg ?? ""} ${twin.ok} ${wrongTier.ok} ${test.msg ?? ""} ${versionsKept} ${undo.msg ?? ""} ${JSON.stringify(gone)} ${redo.msg ?? ""}`);
 

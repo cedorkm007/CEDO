@@ -148,6 +148,8 @@ export const pictureUrl = (path: string) => db.storage.from(BUCKET).getPublicUrl
 export interface QuestSet {
   id: string; kind: "quest" | "test"; subject: string | null; level: string; tier: string | null; setLabel: string | null; testType: string | null; title: string;
   opensAt: string | null; closesAt: string | null; status: "draft" | "published"; questionIds: string[]; drafts: number;
+  /** Daily quests: the one day it is open, "2027-01-05" (Philippine time). */
+  date: string | null;
 }
 export const sets = (kind: "quest" | "test", level: string) => rpc<QuestSet[]>("bridging_admin_sets", { p_kind: kind, p_level: level || null });
 export const saveSet = (p: Record<string, unknown>) => rpc<string>("bridging_admin_save_set", { p });

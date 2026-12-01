@@ -1,14 +1,14 @@
-// Quest sets (subject, level, day, tier) and weekly / monthly pre- and post-tests: their questions and when they open and close.
+// Quest sets (subject, level, day, tier; open only on their date) and weekly / monthly pre- and post-tests (opening and closing times).
 import { useState } from "react";
 import { LEVELS, levelLabel } from "../logic";
 import { Button, Card, ErrorText, OkText, Select, TextInput } from "../ui";
 import * as api from "./adminApi";
-import { fromLocalInput, scheduleState, showWhen, TEST_TYPES, testTypeLabel, tierLabel, TIERS, toLocalInput, type Subject } from "./adminLogic";
+import { fromLocalInput, scheduleState, showDay, showWhen, TEST_TYPES, testTypeLabel, tierLabel, TIERS, toLocalInput, type Subject } from "./adminLogic";
 import { Badge, Confirm, Modal, PageTitle, Small, Table, useLoad } from "./parts";
 
 const levelOptions = LEVELS.map(l => ({ value: l.key, label: l.label }));
 
-interface Draft { id?: string; kind: "quest" | "test"; subject: string; level: string; tier: string; setLabel: string; testType: string; title: string; opens: string; closes: string; status: "draft" | "published"; questionIds: string[] }
+interface Draft { id?: string; kind: "quest" | "test"; subject: string; level: string; tier: string; setLabel: string; testType: string; title: string; date: string; opens: string; closes: string; status: "draft" | "published"; questionIds: string[] }
 
 function Editor({ start, subjects, onClose, onSaved }: { start: Draft; subjects: Subject[]; onClose: () => void; onSaved: (message: string) => void }) {
   const [d, setD] = useState(start);
@@ -29,11 +29,11 @@ function Editor({ start, subjects, onClose, onSaved }: { start: Draft; subjects:
     setBusy(true);
     const out = await api.saveSet({
       id: d.id, kind: d.kind, subject: d.subject, level: d.level, tier: d.tier, setLabel: d.setLabel, testType: d.testType, title: d.title,
-      opensAt: fromLocalInput(d.opens), closesAt: fromLocalInput(d.closes), status, questionIds: d.questionIds,
+      date: d.date, opensAt: fromLocalInput(d.opens), closesAt: fromLocalInput(d.closes), status, questionIds: d.questionIds,
     });
     setBusy(false);
     if (out.ok === false) { setError(out.error); return; }
-    onSaved(status === "published" ? "Published. Students can take it between its opening and closing dates (from Phase 3)." : "Saved as a draft.");
+    onSaved(status !== "published" ? "Saved as a draft." : quest ? `Published. Students can take it on ${showDay(d.date)} only (from Phase 3).` : "Published. Students can take it between its opening and closing times (from Phase 3).");
   }
 
   async function publishDrafts() {
@@ -53,8 +53,12 @@ function Editor({ start, subjects, onClose, onSaved }: { start: Draft; subjects:
           <Select label="Kind of test" value={d.testType} onChange={v => set({ testType: v })} placeholder="Choose" options={TEST_TYPES.map(t => ({ value: t.key, label: t.label }))} />
           <TextInput label="Title" value={d.title} maxLength={160} onChange={v => set({ title: v })} placeholder="Week 1 pre-test" />
         </>}
-        <TextInput label="Opens (empty: as soon as published)" type="datetime-local" value={d.opens} onChange={v => set({ opens: v })} />
-        <TextInput label="Closes (empty: stays open)" type="datetime-local" value={d.closes} onChange={v => set({ closes: v })} />
+        {quest
+          ? <TextInput label="Date of the quest" type="date" value={d.date} onChange={v => set({ date: v })} hint="Open only that day, midnight to midnight (Philippine time)." />
+          : <>
+            <TextInput label="Opens (empty: as soon as published)" type="datetime-local" value={d.opens} onChange={v => set({ opens: v })} />
+            <TextInput label="Closes (empty: stays open)" type="datetime-local" value={d.closes} onChange={v => set({ closes: v })} />
+          </>}
       </div>
       <div className="space-y-2">
         <div className="flex flex-wrap items-end justify-between gap-2">
@@ -101,21 +105,21 @@ export function Schedules({ subjects }: { subjects: Subject[] }) {
   const subjectName = (key: string | null) => subjects.find(s => s.key === key)?.name ?? "";
   const name = (s: api.QuestSet) => (s.kind === "quest" ? `${subjectName(s.subject)} · ${s.setLabel} · ${tierLabel(s.tier)}` : s.title || testTypeLabel(s.testType));
   const draftOf = (s: api.QuestSet): Draft => ({ id: s.id, kind: s.kind, subject: s.subject ?? "", level: s.level, tier: s.tier ?? "", setLabel: s.setLabel ?? "", testType: s.testType ?? "", title: s.title,
-    opens: toLocalInput(s.opensAt), closes: toLocalInput(s.closesAt), status: s.status, questionIds: s.questionIds });
-  const fresh = (): Draft => ({ kind, subject: "", level, tier: "", setLabel: "", testType: "", title: "", opens: "", closes: "", status: "draft", questionIds: [] });
+    date: s.date ?? "", opens: toLocalInput(s.opensAt), closes: toLocalInput(s.closesAt), status: s.status, questionIds: s.questionIds });
+  const fresh = (): Draft => ({ kind, subject: "", level, tier: "", setLabel: "", testType: "", title: "", date: "", opens: "", closes: "", status: "draft", questionIds: [] });
   const tab = (k: "quest" | "test", label: string) => (
     <button type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={`min-h-11 rounded-xl px-4 text-[14px] font-bold ${kind === k ? "bg-[#f4c430] text-[#1e3a5f]" : "bg-white/15 text-white"}`}>{label}</button>
   );
   return (
     <div className="space-y-4">
-      <PageTitle title="Schedules" note="Choose the questions of each quest set or test and when it opens and closes. Times are your device's time.">
+      <PageTitle title="Schedules" note="A daily quest is open only on its date. A test is open between its opening and closing times (your device's time).">
         <Button variant="gold" onClick={() => setEdit(fresh())}>{kind === "quest" ? "New quest set" : "New test"}</Button>
       </PageTitle>
       <div className="flex gap-2">{tab("quest", "Daily quests")}{tab("test", "Tests")}</div>
       <Card><Select label="Level" value={level} onChange={setLevel} placeholder="All levels" options={levelOptions} /></Card>
       <ErrorText>{list.error}</ErrorText>
       <OkText>{ok}</OkText>
-      <Table heads={[kind === "quest" ? "Quest set" : "Test", "Level", "Questions", "Opens – closes", "Now", "Actions"]} count={rows.length} empty={list.loading ? "Loading…" : "Nothing here yet."}>
+      <Table heads={[kind === "quest" ? "Quest set" : "Test", "Level", "Questions", kind === "quest" ? "Date" : "Opens – closes", "Now", "Actions"]} count={rows.length} empty={list.loading ? "Loading…" : "Nothing here yet."}>
         {rows.map(s => {
           const state = scheduleState(s);
           return (
@@ -123,8 +127,8 @@ export function Schedules({ subjects }: { subjects: Subject[] }) {
               <td className="font-bold text-[#1e3a5f]">{name(s)}{s.kind === "test" && s.title && <><br /><span className="font-normal text-slate-500">{testTypeLabel(s.testType)}</span></>}</td>
               <td>{levelLabel(s.level)}</td>
               <td>{s.questionIds.length}{s.drafts > 0 && <><br /><span className="text-amber-800">{s.drafts} draft</span></>}</td>
-              <td>{showWhen(s.opensAt) || "When published"}<br />{showWhen(s.closesAt) || "No closing date"}</td>
-              <td><Badge tone={state === "Open now" ? "green" : state === "Not open yet" ? "amber" : "grey"}>{state}</Badge></td>
+              <td>{s.kind === "quest" ? showDay(s.date) || "Not set" : <>{showWhen(s.opensAt) || "When published"}<br />{showWhen(s.closesAt) || "No closing date"}</>}</td>
+              <td><Badge tone={state === "Open now" ? "green" : state === "Not open yet" ? "amber" : state === "No date" ? "red" : "grey"}>{state}</Badge></td>
               <td>
                 <div className="flex flex-wrap gap-1.5">
                   <Small onClick={() => { setOk(""); setEdit(draftOf(s)); }}>Edit</Small>
