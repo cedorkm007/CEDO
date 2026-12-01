@@ -10,7 +10,10 @@ import { SignIn } from "./pages/SignIn";
 import { Register } from "./pages/Register";
 import { Profile } from "./pages/Profile";
 import { ConsentForm } from "./pages/Consent";
-import { Home, Materials, Quest, TeacherHome, Tests } from "./pages/Screens";
+import { Materials, TeacherHome } from "./pages/Screens";
+import { Home } from "./student/Home";
+import { Quest, Tests } from "./student/QuestAndTests";
+import { Play } from "./student/Play";
 
 // the administrator screens are downloaded only when someone opens /bridging/admin
 const AdminSignIn = lazy(() => import("./admin/AdminSignIn"));
@@ -117,10 +120,11 @@ function Root() {
       <Routes>
         {student ? (
           <>
-            <Route path="/home" element={<Home me={me} />} />
-            <Route path="/quest" element={<Quest />} />
-            <Route path="/quest/:subject" element={<Quest />} />
+            <Route path="/home" element={<Home me={me} options={options} />} />
+            <Route path="/quest" element={<Quest options={options} />} />
+            <Route path="/quest/:subject" element={<Quest options={options} />} />
             <Route path="/tests" element={<Tests />} />
+            <Route path="/play/:id" element={<Play subjectName={key => options.subjects.find(s => s.key === key)?.name ?? ""} />} />
             <Route path="/materials" element={<Materials />} />
           </>
         ) : (

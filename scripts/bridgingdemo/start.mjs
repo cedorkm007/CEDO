@@ -2,8 +2,11 @@
 //   node scripts/bridgingdemo/start.mjs        then open  http://127.0.0.1:5173/bridging
 // Everything entered is forgotten when it stops. One approved test teacher exists: username test.teacher, password Teacher#Demo26
 // One test staff administrator for /bridging/admin: username test.admin, password Admin#Demo2026
+// One test Grade 7 student: username test.student, password Student#26. Practice quests for today and a test come from bridging_phase3_test_content.sql.
 // (Here the staff accounts of the main website are stand-ins in the same throwaway database.)
 import { createServer } from "vite";
+import fs from "node:fs";
+import path from "node:path";
 import { openBridgingDb, bridgingRegisterStandIn, bridgingAdminStandIn, addDemoStaff } from "./db.mjs";
 import { startServer, hasVerifiedFactor } from "../../localdemo/server.mjs";
 import { ANON_KEY, hashPassword } from "../../localdemo/jwt.mjs";
@@ -25,6 +28,10 @@ await db.query("insert into bridging_teacher_levels (teacher_id, level) select $
 await db.query("insert into bridging_teacher_subjects (teacher_id, subject_key) values ($1, 'math')", [teacher]);
 await db.query("insert into bridging_consents (user_id, notice_version) values ($1, 1)", [teacher]);
 
+const student = (await db.query("insert into auth.users (email, encrypted_password) values ('test.student@bridging.cedo.local', $1) returning id", [hashPassword("Student#26")])).rows[0].id;
+await db.query("insert into bridging_profiles (user_id, role, username, last_name, first_name, middle_name, school_id, level, status) values ($1, 'student', 'test.student', 'Cruz', 'Juan', 'N/A', $2, 'g7', 'active')", [student, school]);
+await db.query("insert into bridging_consents (user_id, notice_version) values ($1, 1)", [student]);
+await db.exec(fs.readFileSync(path.join(ROOT, "bridging_sql", "bridging_phase3_test_content.sql"), "utf8"));
 await addDemoStaff(db, { username: "test.admin", password: "Admin#Demo2026" });
 // the function signs the administrator in the same way the real one does: through the sign-in service
 const signIn = async (email, password) => {

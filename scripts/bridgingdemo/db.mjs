@@ -89,6 +89,6 @@ export async function openBridgingDb({ install = true } = {}) {
   const db = new PGlite("memory://", { extensions: { pg_trgm, pgcrypto } });
   await db.waitReady;
   for (const stmt of splitSql(fs.readFileSync(path.join(ROOT, "localdemo/stubs.sql"), "utf8"))) await db.exec(stmt);
-  if (install) for (const file of ["bridging_phase1_setup.sql", "bridging_phase1_test_schools.sql", "bridging_phase2_setup.sql"]) await db.exec(fs.readFileSync(path.join(ROOT, "bridging_sql", file), "utf8"));
+  if (install) for (const file of ["bridging_phase1_setup.sql", "bridging_phase1_test_schools.sql", "bridging_phase2_setup.sql", "bridging_phase3_setup.sql"]) await db.exec(fs.readFileSync(path.join(ROOT, "bridging_sql", file), "utf8"));
   return db;
 }

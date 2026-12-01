@@ -7,6 +7,7 @@ begin;
 
 do $$ begin
   if to_regclass('public.scholars') is not null then raise exception 'STOPPED, nothing changed: this is your MAIN CEDO database.'; end if;
+  if to_regclass('public.bridging_quiz_attempts') is not null then raise exception 'STOPPED, nothing changed: run undo_bridging_phase3_setup.sql first.'; end if;
 end $$;
 
 -- put the Phase 1 version of bridging_me back (without "must change password")

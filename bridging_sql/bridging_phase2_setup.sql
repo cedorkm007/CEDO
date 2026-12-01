@@ -669,6 +669,7 @@ begin
   if v_bad > 0 then raise exception 'Some chosen questions are not of this subject, level or tier.'; end if;
   if v_status = 'published' then
     if v_kind = 'quest' and v_date is null then raise exception 'Choose the date of this quest.'; end if;
+    if v_kind = 'test' and v_closes is null then raise exception 'Give the test a closing time: students see the answers after it closes.'; end if;
     if cardinality(v_ids) = 0 then raise exception 'Add questions before publishing.'; end if;
     if exists (select 1 from public.bridging_questions q where q.id = any (v_ids) and q.status <> 'published') then raise exception 'Publish all its questions first.'; end if;
   end if;
@@ -700,6 +701,7 @@ begin
   for s in select * from public.bridging_sets x where x.id = any (p_ids) order by x.opens_at, x.level loop
     v_reason := case
       when s.kind = 'quest' and s.opens_at is null then 'It has no date yet.'
+      when s.kind = 'test' and s.closes_at is null then 'It has no closing time yet.'
       when s.closes_at is not null and s.closes_at <= now() then case when s.kind = 'quest' then 'Its date has passed.' else 'Its closing time has passed.' end
       when not exists (select 1 from public.bridging_set_items i where i.set_id = s.id) then 'It has no questions.'
     end;
