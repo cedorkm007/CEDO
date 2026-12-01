@@ -28,6 +28,15 @@ export interface Me {
   teacher: { id: string | null; status: string; name: string } | null;
   openRequests: string[];
   needsConsent: boolean;
+  /** true after an administrator reset the password (absent before bridging_phase2_setup.sql is run). */
+  mustChangePassword?: boolean;
+}
+
+export interface Announcement { id: string; title: string; body: string; urgent: boolean; createdAt: string }
+/** The announcements meant for this person; none when they cannot be read. */
+export async function fetchAnnouncements(): Promise<Announcement[]> {
+  const { data, error } = await db.rpc("bridging_my_announcements");
+  return error || !data ? [] : (data as Announcement[]);
 }
 
 const friendly = (message: string) =>
@@ -78,6 +87,7 @@ export const chooseTeacher = (teacher: unknown) => call("bridging_choose_teacher
 export const sendRequest = (kind: "school_change" | "delete_account", details: Record<string, unknown>) => call("bridging_request", { p_kind: kind, p_details: details });
 export const cancelRequest = (kind: "school_change" | "delete_account") => call("bridging_cancel_request", { p_kind: kind });
 export const forgotPassword = (username: string) => call("bridging_forgot_password", { p_username: username });
+export const passwordChanged = () => call("bridging_password_changed");
 export async function changePassword(password: string): Promise<Result> {
   const { error } = await db.auth.updateUser({ password });
   return error ? { ok: false, error: /same|different/i.test(error.message) ? "Choose a password different from your current one." : authMessage(error) } : { ok: true };

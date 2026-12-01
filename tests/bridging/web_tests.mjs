@@ -1,4 +1,4 @@
-// tests/bridging/web_tests.mjs — Bridging Phase 1 screens' rules and setup (4 checks, short on purpose)
+// tests/bridging/web_tests.mjs — Bridging screens' rules, setup and the administrator server function (short on purpose)
 // Run:  node tests/bridging/web_tests.mjs
 // No database or browser needed.
 import { build } from "esbuild";
@@ -54,10 +54,80 @@ test("/bridging has its own page and database settings, loads nothing from the o
   assert.match(src("vite.config.ts"), /bridging: path\.resolve\(__dirname, 'bridging\.html'\)/);
   assert.match(src("bridging.html"), /src="\/src\/bridging\/main\.tsx"/);
   const files = fs.readdirSync(path.join(root, "src/bridging"), { recursive: true }).filter(f => /\.tsx?$/.test(f));
-  for (const f of files) assert.doesNotMatch(src(`src/bridging/${f}`), /from ["'](@\/|\.\.\/\.\.\/|@\/lib\/supabase)/, f);
+  for (const f of files) {
+    const text = src(`src/bridging/${f}`).replace(/from "\.\.\/\.\.\/(lib\/xlsxLite|sead\/csvUtils)"/g, "");
+    assert.doesNotMatch(text, /from ["'](@\/|\.\.\/\.\.\/)/, f);
+  }
   assert.doesNotMatch(src("src/bridging/api.ts"), /VITE_SUPABASE_/);
+  assert.match(src("src/bridging/BridgingApp.tsx"), /lazy\(\(\) => import\("\.\/admin\/AdminApp"\)\)/);
   assert.match(src("src/bridging/api.ts"), /storageKey: "bridging-auth"/);
   assert.doesNotMatch(src("src/main.tsx"), /bridging/i);
+});
+
+// ── Phase 2 ──
+const bundle = async entry => {
+  const out = path.join(tmp, path.basename(entry).replace(/\.ts$/, ".mjs"));
+  await build({ entryPoints: [path.join(root, entry)], bundle: true, format: "esm", platform: "node", outfile: out, logLevel: "error" });
+  return import(pathToFileURL(out).href);
+};
+const A = await bundle("src/bridging/admin/adminLogic.ts");
+const S = await bundle("supabase/functions/_shared/bridgingAdmin.ts");
+const subjects = [{ key: "math", name: "Mathematics" }, { key: "science", name: "Science" }];
+
+test("the upload file is read as people type it, and each bad row says why", () => {
+  assert.deepEqual(["Grade 7", "7", "g12", "College – 1st Year", "2nd year college", "ALS - Junior High School", "ALS SHS", "Grade 6"].map(A.readLevel), ["g7", "g7", "g12", "c1", "c2", "als_jhs", "als_shs", ""]);
+  const row = ["math", "7", "Sets", "Day 1", "46392", "medium", "2+2?", "3", "4", "", "", "", "", "4", "Add."];
+  assert.deepEqual(["", "2027-1-5", "Jan 5, 2027", "5 January 2027", "05/01/2027", "2027-02-30"].map(A.readQuestDate), ["", "2027-01-05", "2027-01-05", "2027-01-05", null, null]);
+  const read = A.readUpload([A.TEMPLATE_HEADERS, row, [], ["History", ...row.slice(1)], [...row.slice(0, 8), "", "9", ...row.slice(10)], [...row.slice(0, 13), "D", "x"], [...row.slice(0, 4), "01/05/2027", ...row.slice(5)]], subjects);
+  assert.equal(read.problem, "");
+  assert.deepEqual(read.rows.map(r => [r.line, r.error.split(" ")[0]]), [[2, ""], [4, "Unknown"], [5, "Fill"], [6, "The"], [7, "The"]]);
+  assert.equal(read.rows[0].data.date, "2027-01-05");
+  assert.deepEqual([read.rows[0].data.level, read.rows[0].data.tier, read.rows[0].data.correct, read.rows[0].data.choices.length], ["g7", "intermediate", "B", 2]);
+  assert.match(A.readUpload([["Question", "Level"]], subjects).problem, /missing: Subject/);
+});
+
+test("a question is checked before saving, empty choices are dropped, and schedules say what they are", () => {
+  const q = { ...A.emptyQuestion, subject: "math", level: "g7", tier: "easy", body: "2+2?", explanation: "Add.", choices: [{ key: "A", text: "3" }, { key: "B", text: "" }, { key: "C", text: "4" }], correct: "C" };
+  assert.equal(A.questionProblem(q), "");
+  assert.deepEqual([A.questionPayload(q).choices.map(c => c.key + c.text), A.questionPayload(q).correct], [["A3", "B4"], "B"]);
+  assert.match(A.questionProblem({ ...q, correct: "B" }), /correct/);
+  const now = new Date("2027-01-05T00:00:00Z"), s = (status, opensAt, closesAt) => A.scheduleState({ status, opensAt, closesAt }, now);
+  assert.deepEqual([s("draft", null, null), s("published", null, null), s("published", "2027-02-01T00:00:00Z", null), s("published", null, "2027-01-01T00:00:00Z")], ["Draft", "Open now", "Not open yet", "Closed"]);
+  assert.equal(A.scheduleState({ kind: "quest", status: "published", opensAt: null, closesAt: null }, now), "No date");
+  assert.equal(A.showDay("2027-01-05"), "Jan 5, 2027");
+});
+
+if (!globalThis.crypto) globalThis.crypto = (await import("node:crypto")).webcrypto;   // older Node; the real server always has it
+// the server function with stand-ins: who is let in, and what it may do
+const token = aal => `x.${Buffer.from(JSON.stringify({ aal })).toString("base64url")}.y`;
+const calls = [];
+const deps = (over = {}, main = {}) => ({
+  isReady: async () => true, allowAttempt: async () => true,
+  main: { user: async t => (t ? { id: "11111111-1111-1111-1111-111111111111", twoStep: false } : null), profile: async () => ({ username: "ana", name: "Ana" }), hasTag: async () => true, passwordChangeRequired: async () => false, ...main },
+  findAdminAccount: async () => null, createAccount: async email => { calls.push(email); return { id: "u1" }; },
+  setPassword: async () => ({}), signIn: async () => ({ access_token: "a", refresh_token: "r" }), openSession: async () => { calls.push("session"); return {}; },
+  isAdmin: async t => t === "admin", hasProfile: async id => id.startsWith("2"), afterReset: async () => ({}), beforeDelete: async () => ({}), deleteAccount: async () => { calls.push("deleted"); return {}; }, ...over,
+});
+const run = (body, d = deps(), caller = "") => S.handleBridgingAdmin(body, "ip", caller, d);
+const refused = await Promise.all([
+  run({ action: "session", mainToken: "" }),
+  run({ action: "session", mainToken: token("aal1") }, deps({}, { hasTag: async () => false })),
+  run({ action: "session", mainToken: token("aal1") }, deps({}, { profile: async () => null })),
+  run({ action: "session", mainToken: token("aal1") }, deps({}, { passwordChangeRequired: async () => true })),
+  run({ action: "session", mainToken: token("aal1") }, deps({}, { user: async () => ({ id: "x", twoStep: true }) })),
+  run({ action: "session", mainToken: token("aal1") }, deps({ allowAttempt: async () => false })),
+  run({ action: "delete_account", userId: "22222222-2222-2222-2222-222222222222" }, deps(), "student"),
+  run({ action: "delete_account", userId: "33333333-3333-3333-3333-333333333333" }, deps(), "admin"),
+]);
+const nothingDone = calls.length === 0;
+const let_in = await run({ action: "session", mainToken: token("aal2") }, deps({}, { user: async () => ({ id: "11111111-1111-1111-1111-111111111111", twoStep: true }) }));
+const reset = await run({ action: "reset_password", userId: "22222222-2222-2222-2222-222222222222" }, deps(), "admin");
+test("only a staff account with the tag (and its code, when it has one) becomes administrator; administrators' own accounts cannot be deleted", () => {
+  assert.deepEqual(refused.map(r => r.status), [401, 403, 403, 403, 403, 429, 403, 404]);
+  assert.ok(nothingDone);
+  assert.deepEqual(let_in.json, { access_token: "a", refresh_token: "r" });
+  assert.deepEqual(calls.slice(0, 2), ["staff-11111111-1111-1111-1111-111111111111@bridging.cedo.local", "session"]);
+  assert.ok(reset.json.password.length >= 12 && !reset.json.warning);
 });
 
 console.log(`${passed} passed`);

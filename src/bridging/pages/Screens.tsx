@@ -1,7 +1,7 @@
 // The signed-in screens whose content arrives in later phases. They show the prototype's layout and say plainly what is not there yet.
 import { BookOpen, Calculator, ClipboardList, FlaskConical, Library, Megaphone, MonitorSmartphone, Users } from "lucide-react";
-import type { ReactNode } from "react";
-import type { Me } from "../api";
+import { useEffect, useState, type ReactNode } from "react";
+import { fetchAnnouncements, type Announcement, type Me } from "../api";
 import { levelLabel, teacherStatusLabel } from "../logic";
 import { Card } from "../ui";
 
@@ -11,6 +11,27 @@ const Soon = ({ icon, title, children }: { icon: ReactNode; title: string; child
     <div><h2 className="text-[16px] font-bold text-[#1e3a5f]">{title}</h2><p className="text-[14px] text-slate-600">{children}</p></div>
   </Card>
 );
+
+/** Messages from CEDO, important ones first. */
+function Announcements() {
+  const [list, setList] = useState<Announcement[] | null>(null);
+  useEffect(() => { let on = true; void fetchAnnouncements().then(l => { if (on) setList(l); }); return () => { on = false; }; }, []);
+  if (!list?.length) return <Soon icon={<Megaphone size={22} />} title="Announcements">{list ? "None yet. Messages from CEDO will appear here." : "Loading…"}</Soon>;
+  return (
+    <Card className="space-y-3">
+      <h2 className="flex items-center gap-2 text-[16px] font-bold text-[#1e3a5f]"><Megaphone size={20} aria-hidden="true" /> Announcements</h2>
+      <ul className="space-y-3">
+        {list.map(a => (
+          <li key={a.id} className={`rounded-xl p-3 ${a.urgent ? "border-2 border-[#f4c430] bg-amber-50" : "bg-slate-50"}`}>
+            <p className="text-[14.5px] font-bold text-[#1e3a5f]">{a.urgent ? "Important: " : ""}{a.title}</p>
+            {a.body && <p className="whitespace-pre-wrap text-[14px] text-slate-700">{a.body}</p>}
+            <p className="mt-1 text-[12px] text-slate-500">{new Date(a.createdAt).toLocaleDateString("en-PH", { month: "long", day: "numeric", year: "numeric" })}</p>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
 
 export function Home({ me }: { me: Me }) {
   return (
@@ -22,7 +43,7 @@ export function Home({ me }: { me: Me }) {
       {me.teacher && (
         <Card><p className="text-[14px] text-slate-700">Teacher: <span className="font-bold text-[#1e3a5f]">{me.teacher.name}</span> — {teacherStatusLabel(me.teacher.status)}</p></Card>
       )}
-      <Soon icon={<Megaphone size={22} />} title="Announcements">None yet. Messages from CEDO will appear here.</Soon>
+      <Announcements />
       <Soon icon={<BookOpen size={22} />} title="Today's quests">Daily quests are being prepared and will appear here.</Soon>
     </div>
   );
@@ -84,6 +105,7 @@ export function TeacherHome({ me }: { me: Me }) {
       ) : (
         <Soon icon={<Users size={22} />} title="Not approved">Your teacher account was not approved. Please contact CEDO.</Soon>
       )}
+      <Announcements />
     </div>
   );
 }
