@@ -1,7 +1,7 @@
-// The announcements, the teacher's Home and the screens whose content arrives in later phases (they say plainly what is not there yet).
-import { Library, Megaphone, Users } from "lucide-react";
+// The announcements and the screens whose content arrives in later phases (they say plainly what is not there yet).
+import { Library, Megaphone } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { fetchAnnouncements, type Announcement, type Me } from "../api";
+import { fetchAnnouncements, type Announcement } from "../api";
 import { Card } from "../ui";
 
 const Soon = ({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) => (
@@ -37,25 +37,6 @@ export function Materials() {
     <div className="space-y-4">
       <h1 className="text-2xl font-bold text-[#f4c430]">Materials</h1>
       <Soon icon={<Library size={22} />} title="Reading materials">Reading materials will be added in a later version.</Soon>
-    </div>
-  );
-}
-
-export function TeacherHome({ me }: { me: Me }) {
-  return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold text-white">Maayong adlaw, {me.firstName}!</h1>
-        <p className="text-[14px] text-white/70">{me.schoolName}</p>
-      </div>
-      {me.status === "active" ? (
-        <Soon icon={<Users size={22} />} title="Your students">Your account is approved. Student requests and progress will appear here in a later update.</Soon>
-      ) : me.status === "pending" ? (
-        <Soon icon={<Users size={22} />} title="Waiting for approval">An administrator needs to approve your teacher account. Until then you cannot see any student information.</Soon>
-      ) : (
-        <Soon icon={<Users size={22} />} title="Not approved">Your teacher account was not approved. Please contact CEDO.</Soon>
-      )}
-      <Announcements />
     </div>
   );
 }

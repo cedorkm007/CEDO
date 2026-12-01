@@ -2,6 +2,7 @@
 //   node scripts/bridgingdemo/start.mjs        then open  http://127.0.0.1:5173/bridging
 // Everything entered is forgotten when it stops. One approved test teacher exists: username test.teacher, password Teacher#Demo26
 // One test staff administrator for /bridging/admin: username test.admin, password Admin#Demo2026
+// A second student (test.student2, same password) has already been confirmed by test.teacher and has answered a quest; test.student is still waiting.
 // One test Grade 7 student: username test.student, password Student#26. Practice quests for today and a test come from bridging_phase3_test_content.sql.
 // (Here the staff accounts of the main website are stand-ins in the same throwaway database.)
 import { createServer } from "vite";
@@ -32,6 +33,18 @@ const student = (await db.query("insert into auth.users (email, encrypted_passwo
 await db.query("insert into bridging_profiles (user_id, role, username, last_name, first_name, middle_name, school_id, level, status) values ($1, 'student', 'test.student', 'Cruz', 'Juan', 'N/A', $2, 'g7', 'active')", [student, school]);
 await db.query("insert into bridging_consents (user_id, notice_version) values ($1, 1)", [student]);
 await db.exec(fs.readFileSync(path.join(ROOT, "bridging_sql", "bridging_phase3_test_content.sql"), "utf8"));
+await db.query("insert into bridging_links (student_id, teacher_id, status) values ($1, $2, 'pending')", [student, teacher]);
+const student2 = (await db.query("insert into auth.users (email, encrypted_password) values ('test.student2@bridging.cedo.local', $1) returning id", [hashPassword("Student#26")])).rows[0].id;
+await db.query("insert into bridging_profiles (user_id, role, username, last_name, first_name, middle_name, school_id, level, status) values ($1, 'student', 'test.student2', 'Lim', 'Maria', 'N/A', $2, 'g7', 'active')", [student2, school]);
+await db.query("insert into bridging_consents (user_id, notice_version) values ($1, 1)", [student2]);
+await db.query("insert into bridging_links (student_id, teacher_id, status) values ($1, $2, 'confirmed')", [student2, teacher]);
+await db.transaction(async tx => {
+  await tx.query("select set_config('request.jwt.claim.sub', $1, true), set_config('request.jwt.claims', $2, true)", [student2, JSON.stringify({ sub: student2, role: "authenticated" })]);
+  const set = (await tx.query("select id from bridging_sets where kind = 'quest' and subject_key = 'math' and tier = 'easy'")).rows[0].id;
+  const id = (await tx.query("select bridging_start($1) r", [set])).rows[0].r;
+  await tx.query("select bridging_answer($1, 1, 'B')", [id]);
+  await tx.query("select bridging_answer($1, 2, 'A')", [id]);
+});
 await addDemoStaff(db, { username: "test.admin", password: "Admin#Demo2026" });
 // the function signs the administrator in the same way the real one does: through the sign-in service
 const signIn = async (email, password) => {

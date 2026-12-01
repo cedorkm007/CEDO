@@ -118,6 +118,10 @@ export const removeAnnouncement = (id: string) => rpc("bridging_admin_archive_an
 export interface LogEntry { id: number; at: string; admin_name: string; action: string; target: string; details: Record<string, unknown> }
 export const auditLog = (limit: number, offset: number) => rpc<{ total: number; rows: LogEntry[] }>("bridging_admin_log", { p_limit: limit, p_offset: offset });
 
+// ── What teachers see ──
+export const teacherView = () => rpc<Record<string, boolean>>("bridging_admin_teacher_view");
+export const setTeacherView = (key: string, enabled: boolean) => rpc("bridging_admin_set_teacher_view", { p_key: key, p_enabled: enabled });
+
 // ── Question bank, upload, schedules ──
 export interface Question extends QuestionDraft { id: string; status: "draft" | "published"; version: number; sets: number; topic: string }
 export interface Topic { id: string; subject: string; level: string; name: string }

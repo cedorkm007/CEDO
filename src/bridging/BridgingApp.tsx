@@ -1,7 +1,7 @@
 // Root of the Kagay-anon Bridging Application (/bridging). A separate app with its own database: see src/bridging/api.ts.
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
-import { BookOpen, ClipboardList, Home as HomeIcon, User } from "lucide-react";
+import { BarChart3, BookOpen, ClipboardList, Home as HomeIcon, User } from "lucide-react";
 import { acceptNotice, changePassword, configured, db, fetchMe, fetchOptions, passwordChanged, signOut, type Me, type Options } from "./api";
 import { consentPayload, consentProblem, emptyConsent, passwordProblem } from "./logic";
 import { AuthShell, Button, Card, ErrorText, Logo, PasswordInput } from "./ui";
@@ -10,7 +10,7 @@ import { SignIn } from "./pages/SignIn";
 import { Register } from "./pages/Register";
 import { Profile } from "./pages/Profile";
 import { ConsentForm } from "./pages/Consent";
-import { Materials, TeacherHome } from "./pages/Screens";
+import { Materials } from "./pages/Screens";
 import { Home } from "./student/Home";
 import { Quest, Tests } from "./student/QuestAndTests";
 import { Play } from "./student/Play";
@@ -18,6 +18,10 @@ import { Play } from "./student/Play";
 // the administrator screens are downloaded only when someone opens /bridging/admin
 const AdminSignIn = lazy(() => import("./admin/AdminSignIn"));
 const AdminApp = lazy(() => import("./admin/AdminApp"));
+// likewise the teacher screens: only teachers download them
+const TeacherHome = lazy(() => import("./teacher/Teacher").then(m => ({ default: m.TeacherHome })));
+const TeacherClass = lazy(() => import("./teacher/Teacher").then(m => ({ default: m.TeacherClass })));
+const TeacherStudent = lazy(() => import("./teacher/Teacher").then(m => ({ default: m.TeacherStudent })));
 const isStaffAccount = (email: string | undefined) => !!email && email.startsWith("staff-");
 
 export function BridgingApp() {
@@ -117,6 +121,7 @@ function Root() {
   const profile = <Profile me={me} options={options} onChanged={() => void load()} onSignOut={() => void leave()} />;
   return (
     <Shell student={student}>
+      <Suspense fallback={<p className="text-center text-[15px] text-white/80">Loading…</p>}>
       <Routes>
         {student ? (
           <>
@@ -128,11 +133,16 @@ function Root() {
             <Route path="/materials" element={<Materials />} />
           </>
         ) : (
-          <Route path="/teacher/*" element={<TeacherHome me={me} />} />
+          <>
+            <Route path="/teacher" element={<TeacherHome me={me} />} />
+            <Route path="/teacher/class" element={<TeacherClass me={me} options={options} />} />
+            <Route path="/teacher/student/:id" element={<TeacherStudent options={options} />} />
+          </>
         )}
         <Route path="/profile" element={profile} />
         <Route path="*" element={<Navigate to={student ? "/home" : "/teacher"} replace />} />
       </Routes>
+      </Suspense>
     </Shell>
   );
 }
@@ -198,7 +208,7 @@ function AgreeAgain({ me, options, onDone, onSignOut }: { me: Me; options: Optio
 function Shell({ student, children }: { student: boolean; children: React.ReactNode }) {
   const items = student
     ? [{ to: "/home", label: "Home", icon: HomeIcon }, { to: "/quest", label: "Quest", icon: BookOpen }, { to: "/tests", label: "Tests", icon: ClipboardList }, { to: "/profile", label: "Profile", icon: User }]
-    : [{ to: "/teacher", label: "Home", icon: HomeIcon }, { to: "/profile", label: "Profile", icon: User }];
+    : [{ to: "/teacher", label: "Home", icon: HomeIcon, end: true }, { to: "/teacher/class", label: "Class", icon: BarChart3 }, { to: "/profile", label: "Profile", icon: User }];
   const look = ({ isActive }: { isActive: boolean }) =>
     `flex items-center gap-1 rounded-xl px-3 py-2 text-[12px] font-bold max-lg:flex-col lg:gap-3 lg:text-[15px] ${isActive ? "bg-[#f4c430] text-[#1e3a5f]" : "text-slate-500 lg:text-white/80"}`;
   return (
@@ -206,8 +216,8 @@ function Shell({ student, children }: { student: boolean; children: React.ReactN
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-slate-200 bg-white px-1 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]
         lg:static lg:w-60 lg:shrink-0 lg:flex-col lg:justify-start lg:gap-1.5 lg:border-0 lg:bg-black/20 lg:p-4">
         <div className="mb-3 hidden items-center gap-3 lg:flex"><Logo className="h-12 w-12" /><p className="text-[13px] font-bold leading-tight text-[#f4c430]">Kagay-anon Bridging Application</p></div>
-        {items.map(({ to, label, icon: Icon }) => (
-          <NavLink key={to} to={to} className={look}><Icon size={20} aria-hidden="true" />{label}</NavLink>
+        {items.map(({ to, label, icon: Icon, end }: { to: string; label: string; icon: typeof User; end?: boolean }) => (
+          <NavLink key={to} to={to} end={end} className={look}><Icon size={20} aria-hidden="true" />{label}</NavLink>
         ))}
       </nav>
       <main className="mx-auto w-full max-w-2xl px-4 pb-28 pt-5 lg:pb-8">{children}</main>
