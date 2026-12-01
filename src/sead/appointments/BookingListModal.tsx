@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ModalShell } from "../components/SeadUiShell";
 import { CALENDAR_BOOKINGS_PAGE_SIZE, fetchCalendarBookingsPage, type CalendarSlot } from "../appointmentsApi";
+import { ConsultationTypeEditor } from "./ConsultationTypeEditor";
 import { ServerPagination } from "@/app/components/ServerPagination";
 import type { Half, HalfCount } from "@/lib/calendarDayView";
 
@@ -92,7 +93,7 @@ export function PagedBookingListModal({ title, day, half, staffId, counts, onOpe
             <li key={s.slotId}>
               {s.recordId
                 ? <button type="button" onClick={() => onOpen(s)} className="w-full rounded-lg border border-[#e6ecf5] bg-white px-3 py-2 text-left text-[14px] hover:bg-[#f7f9fc]"><BookingInner s={s} showStaff /></button>
-                : <div className="w-full rounded-lg border border-[#e6ecf5] bg-white px-3 py-2 text-left text-[14px]"><BookingInner s={s} showStaff /></div>}
+                : <div className="w-full space-y-2 rounded-lg border border-[#e6ecf5] bg-white px-3 py-2 text-left text-[14px]"><BookingInner s={s} showStaff />{s.state === "booked" && <ConsultationTypeEditor slotId={s.slotId} />}</div>}
             </li>
           ))}
         </ul>
