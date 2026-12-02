@@ -1,6 +1,6 @@
 // The administrator side of /bridging/admin. Loaded only for administrators: students never download it.
 import { Navigate, NavLink, Route, Routes } from "react-router";
-import { CalendarClock, ClipboardList, FileUp, GraduationCap, HelpCircle, History, Inbox, LayoutDashboard, LogOut, Megaphone, School, ShieldCheck, Users } from "lucide-react";
+import { CalendarClock, ClipboardList, Eye, FileUp, GraduationCap, HelpCircle, History, Inbox, LayoutDashboard, LogOut, Megaphone, School, ShieldCheck, Users } from "lucide-react";
 import { Logo } from "../ui";
 import type { AdminMe } from "./adminApi";
 import type { Subject } from "./adminLogic";
@@ -9,6 +9,7 @@ import { ActionLog, Announcements, Overview, Privacy, Schools } from "./Settings
 import { Questions } from "./Questions";
 import { Upload } from "./Upload";
 import { Schedules } from "./Schedules";
+import { TeacherView } from "./TeacherView";
 
 const PAGES = [
   { to: "/admin", label: "Overview", icon: LayoutDashboard, end: true },
@@ -17,6 +18,7 @@ const PAGES = [
   { to: "/admin/schedules", label: "Schedules", icon: CalendarClock },
   { to: "/admin/students", label: "Students", icon: Users },
   { to: "/admin/teachers", label: "Teachers", icon: GraduationCap },
+  { to: "/admin/teacher-view", label: "What teachers see", icon: Eye },
   { to: "/admin/requests", label: "Requests", icon: Inbox },
   { to: "/admin/schools", label: "Schools", icon: School },
   { to: "/admin/announcements", label: "Announcements", icon: Megaphone },
@@ -52,6 +54,7 @@ export default function AdminApp({ me, subjects, onSignOut }: { me: AdminMe; sub
           <Route path="/schedules" element={<Schedules subjects={subjects} />} />
           <Route path="/students" element={<People key="student" role="student" />} />
           <Route path="/teachers" element={<People key="teacher" role="teacher" />} />
+          <Route path="/teacher-view" element={<TeacherView />} />
           <Route path="/requests" element={<Requests />} />
           <Route path="/schools" element={<Schools />} />
           <Route path="/announcements" element={<Announcements />} />

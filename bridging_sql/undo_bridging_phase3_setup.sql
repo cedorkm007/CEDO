@@ -3,6 +3,10 @@
 begin;
 
 do $$ begin
+  if to_regclass('public.bridging_teacher_view') is not null then raise exception 'STOPPED, nothing changed: run undo_bridging_phase4_setup.sql first.'; end if;
+end $$;
+
+do $$ begin
   if to_regclass('public.scholars') is not null then raise exception 'STOPPED, nothing changed: this is your MAIN CEDO database.'; end if;
 end $$;
 

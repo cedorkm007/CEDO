@@ -149,12 +149,14 @@ const before = (await q("select count(*)::int c from bridging_quiz_attempts wher
 await q("delete from auth.users where id = $1", [ana]);
 const left = (await q("select (select count(*)::int from bridging_quiz_attempts where student_id = $1) a, (select count(*)::int from bridging_quiz_items) i", [ana]))[0];
 const reinstall = await file("bridging_sql/bridging_phase3_setup.sql");
+const tooSoon = await file("bridging_sql/undo_bridging_phase3_setup.sql");
+await file("bridging_sql/undo_bridging_phase4_setup.sql");
 const wrongOrder = await file("bridging_sql/undo_bridging_phase2_setup.sql");
 const undo3 = await file("bridging_sql/undo_bridging_phase3_setup.sql");
 const undo2 = await file("bridging_sql/undo_bridging_phase2_setup.sql");
 const redo = [await file("bridging_sql/bridging_phase2_setup.sql"), await file("bridging_sql/bridging_phase3_setup.sql")];
 check("5 the practice content can be added, re-added and removed cleanly; a deleted account's results go with it; the file can be run again; Phase 2 cannot be undone before Phase 3",
-  contentOk && before === 2 && left.a === 0 && left.i > 0 && reinstall.ok && !wrongOrder.ok && /phase3/.test(wrongOrder.msg) && undo3.ok && undo2.ok && redo.every(r => r.ok),
+  !tooSoon.ok && /phase4/.test(tooSoon.msg) && contentOk && before === 2 && left.a === 0 && left.i > 0 && reinstall.ok && !wrongOrder.ok && /phase3/.test(wrongOrder.msg) && undo3.ok && undo2.ok && redo.every(r => r.ok),
   `${contentOk} ${add1.msg ?? ""} ${add2.msg ?? ""} ${removed.msg ?? ""} ${before} ${JSON.stringify(left)} ${reinstall.msg ?? ""} ${wrongOrder.msg} ${undo3.msg ?? ""} ${undo2.msg ?? ""} ${redo.map(r => r.msg).join()}`);
 
 console.log(`${passed} passed${failed ? `, ${failed} FAILED` : ""}`);

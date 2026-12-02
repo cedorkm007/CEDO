@@ -144,4 +144,17 @@ test("the month calendar marks done, half-done, missed and today; scores, button
   assert.deepEqual([P.firstUnanswered(items), P.nextUnanswered(items, 1), P.nextUnanswered(items, 3), P.nextUnanswered([{ chosen: "A" }], 0)], [1, 3, 1, -1]);
 });
 
+// ── Phase 4 ──
+const TL = await bundle("src/bridging/teacher/teacherLogic.ts");
+test("the teacher's screen and spreadsheet carry only what is switched on", () => {
+  assert.equal(TL.SWITCHES.length, 8);
+  const bare = { studentId: "1", name: "Cruz, Juan", level: "g7" };
+  assert.deepEqual(TL.facts(bare), []);
+  assert.deepEqual(TL.exportTable([bare]), [["Name", "Level"], ["Cruz, Juan", "Grade 7"]]);
+  const full = { ...bare, quests: { count: 1, average: 50 }, tests: { count: 0, average: null }, minutes: 3 };
+  assert.deepEqual(TL.facts(full), ["1 quest · 50%", "No tests yet", "About 3 min in 30 days"]);
+  assert.deepEqual(TL.facts({ ...bare, activity: { lastActive: null, quests: 1, tests: 0, days: 1 }, minutes: 0 }), ["Last active: Not yet", "1 quest and 0 tests done", "1 active day in 30", "Under a minute in 30 days"]);
+  assert.deepEqual(TL.exportTable([full])[0], ["Name", "Level", "Quests", "Average best quest score (%)", "Tests", "Average test score (%)", "Minutes (30 days)"]);
+});
+
 console.log(`${passed} passed`);
