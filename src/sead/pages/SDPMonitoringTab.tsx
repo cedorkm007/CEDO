@@ -1396,14 +1396,11 @@ function ChecklistSection() {
   }, [chosen, current.schoolYear, search, filter, yearLevel, sortState.key, sortState.direction, page]);
   useEffect(() => { if (serverPaging) void loadPage(); }, [serverPaging, loadPage]);
 
-  // Who owes extra credits for the chosen semester (usually nobody, or a few): the credit columns then show "3 / 5".
-  const [owed, setOwed] = useState<Awaited<ReturnType<typeof fetchSdpOwed>>>(() => new Map());
   // Scholars renewed for the current semester are shown with the NEXT semester's numbers (3 credits per category used, the rest carried on).
   const [advanced, setAdvanced] = useState<Awaited<ReturnType<typeof fetchSdpAdvanced>>>(() => new Map());
   useEffect(() => {
     if (!chosen) return;
     let cancelled = false;
-    void fetchSdpOwed(chosen.schoolYear, chosen.term).then(m => { if (!cancelled) setOwed(m); });
     void fetchSdpAdvanced(chosen.schoolYear, chosen.term).then(m => { if (!cancelled) setAdvanced(m); });
     return () => { cancelled = true; };
   }, [chosen]);
@@ -1455,6 +1452,14 @@ function ChecklistSection() {
   // Who on this page counts as Complied because of an approved SDP reconsideration (a small note is written under their chip)
   const [reconsidered, setReconsidered] = useState<ReadonlySet<string>>(() => new Set());
   const pagedIds = useMemo(() => paged.map(s => s.scholarIdNumber), [paged]);
+  // Who on this page owes extra credits for the chosen semester (the credit columns then show "0 / 5"). Asked for the scholars of the page only: a big renewal gives thousands of scholars added credits.
+  const [owed, setOwed] = useState<Awaited<ReturnType<typeof fetchSdpOwed>>>(() => new Map());
+  useEffect(() => {
+    if (!chosen || pagedIds.length === 0) { setOwed(new Map()); return; }
+    let cancelled = false;
+    void fetchSdpOwed(chosen.schoolYear, chosen.term, pagedIds).then(m => { if (!cancelled) setOwed(m); });
+    return () => { cancelled = true; };
+  }, [chosen, pagedIds]);
   useEffect(() => {
     if (!chosen || pagedIds.length === 0) { setReconsidered(new Set()); return; }
     let cancelled = false;
