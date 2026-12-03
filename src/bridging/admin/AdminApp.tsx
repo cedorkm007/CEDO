@@ -1,6 +1,6 @@
 // The administrator side of /bridging/admin. Loaded only for administrators: students never download it.
 import { Navigate, NavLink, Route, Routes } from "react-router";
-import { CalendarClock, ClipboardList, Eye, FileUp, GraduationCap, HelpCircle, History, Inbox, LayoutDashboard, LogOut, Megaphone, School, ShieldCheck, Users } from "lucide-react";
+import { BarChart3, CalendarClock, ClipboardList, Eye, FileUp, GraduationCap, HelpCircle, History, Inbox, LayoutDashboard, LogOut, Megaphone, School, ShieldCheck, Users } from "lucide-react";
 import { Logo } from "../ui";
 import type { AdminMe } from "./adminApi";
 import type { Subject } from "./adminLogic";
@@ -10,9 +10,11 @@ import { Questions } from "./Questions";
 import { Upload } from "./Upload";
 import { Schedules } from "./Schedules";
 import { TeacherView } from "./TeacherView";
+import { Monitoring, StudentPage } from "./Monitoring";
 
 const PAGES = [
   { to: "/admin", label: "Overview", icon: LayoutDashboard, end: true },
+  { to: "/admin/monitoring", label: "Monitoring", icon: BarChart3 },
   { to: "/admin/questions", label: "Question bank", icon: HelpCircle },
   { to: "/admin/upload", label: "Bulk upload", icon: FileUp },
   { to: "/admin/schedules", label: "Schedules", icon: CalendarClock },
@@ -49,6 +51,8 @@ export default function AdminApp({ me, subjects, onSignOut }: { me: AdminMe; sub
       <main className="mx-auto w-full min-w-0 max-w-6xl px-4 py-5">
         <Routes>
           <Route path="/" element={<Overview />} />
+          <Route path="/monitoring" element={<Monitoring subjects={subjects} />} />
+          <Route path="/student/:id" element={<StudentPage subjects={subjects} />} />
           <Route path="/questions" element={<Questions subjects={subjects} />} />
           <Route path="/upload" element={<Upload subjects={subjects} />} />
           <Route path="/schedules" element={<Schedules subjects={subjects} />} />

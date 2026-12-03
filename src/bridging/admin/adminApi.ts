@@ -118,6 +118,33 @@ export const removeAnnouncement = (id: string) => rpc("bridging_admin_archive_an
 export interface LogEntry { id: number; at: string; admin_name: string; action: string; target: string; details: Record<string, unknown> }
 export const auditLog = (limit: number, offset: number) => rpc<{ total: number; rows: LogEntry[] }>("bridging_admin_log", { p_limit: limit, p_offset: offset });
 
+// ── Monitoring ──
+export interface Dashboard {
+  registered: number; newStudents: number; testsHidden: boolean; active: number; answers: number;
+  questsDone: number; questAverage: number | null; testsDone: number; testAverage: number | null;
+  subjects: { subject: string; quests: number; average: number }[];
+  days: { date: string; active: number; answers: number }[];
+  prePost: { kind: string; pairs: number; pre: number; post: number; change: number }[];
+  missed: { questionId: string; subject: string; level: string; topic: string | null; question: string; answer: string; answered: number; wrong: number; wrongPercent: number }[];
+  helpCount: number;
+  help: { userId: string; name: string; level: string; school: string; teacher: string | null; average: number | null; quests: number | null; lastActive: string | null; reasons: string[] }[];
+}
+export const dashboard = (filter: Record<string, string>) => rpc<Dashboard>("bridging_admin_dashboard", { p_filter: filter });
+
+export interface StudentDetail {
+  name: string; username: string; level: string; status: string; createdAt: string; school: string; teacher: string | null; lastActive: string | null; minutes30: number;
+  days: { date: string; answers: number }[];
+  quests: { date: string; subject: string; tier: string; tries: number; correct: number; total: number }[];
+  tests: { title: string; testType: string; correct: number; total: number; at: string }[];
+}
+export const studentDetail = (id: string) => rpc<StudentDetail>("bridging_admin_student", { p_user: id });
+
+export interface ExportStudent { name: string; username: string; level: string; registeredAt: string; school: string; teacher: string | null; lastActive: string | null; quests: number; questAverage: number | null; tests: number; testAverage: number | null; minutes30: number }
+export interface ExportQuestion { subject: string; level: string; tier: string; topic: string | null; question: string; answer: string; answered: number; wrong: number; wrongPercent: number }
+export const exportStudents = (filter: Record<string, string>, offset: number) => rpc<{ total: number; rows: ExportStudent[] }>("bridging_admin_export_students", { p_filter: filter, p_limit: 1000, p_offset: offset });
+export const exportQuestions = (filter: Record<string, string>, offset: number) => rpc<{ total: number; rows: ExportQuestion[] }>("bridging_admin_export_questions", { p_filter: filter, p_limit: 2000, p_offset: offset });
+export const noteExport = (what: string, rows: number) => rpc("bridging_admin_note_export", { p_what: what, p_rows: rows });
+
 // ── What teachers see ──
 export const teacherView = () => rpc<Record<string, boolean>>("bridging_admin_teacher_view");
 export const setTeacherView = (key: string, enabled: boolean) => rpc("bridging_admin_set_teacher_view", { p_key: key, p_enabled: enabled });

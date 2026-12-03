@@ -185,3 +185,28 @@ export const REQUEST_LABELS: Record<string, string> = {
   school_not_listed: "School not in the list", school_change: "Wants to change school", delete_account: "Wants the account deleted", password_reset: "Forgot the password",
 };
 export const STATUS_LABELS: Record<string, string> = { active: "Active", pending: "Waiting for approval", declined: "Declined", deactivated: "Deactivated" };
+
+// ── Monitoring ───────────────────────────────────────────────
+export interface MonitorFilter { school: string; level: string; teacher: string; subject: string; topic: string; from: string; to: string }
+/** A day as "2027-01-05" in Philippine time, `back` days before today. */
+export function manilaDay(back = 0, now = new Date()): string {
+  const d = new Date(now.getTime() + 8 * 3600_000 - back * 86400_000);
+  return d.toISOString().slice(0, 10);
+}
+export const defaultMonitor = (now = new Date()): MonitorFilter => ({ school: "", level: "", teacher: "", subject: "", topic: "", from: manilaDay(29, now), to: manilaDay(0, now) });
+/** What is sent: empty choices are left out. */
+export function monitorPayload(f: MonitorFilter): Record<string, string> {
+  return Object.fromEntries(Object.entries(f).filter(([, v]) => v !== ""));
+}
+export function monitorProblem(f: MonitorFilter): string {
+  if (!f.from || !f.to) return "Choose the first and the last date.";
+  if (f.to < f.from) return "The last date must not be before the first date.";
+  if ((Date.parse(f.to) - Date.parse(f.from)) / 86400_000 > 366) return "Choose at most one year at a time.";
+  return "";
+}
+/** Heights (0 to 100) for a row of bars; the tallest is 100. */
+export function barHeights(values: number[]): number[] {
+  const top = Math.max(0, ...values);
+  return values.map(v => (top > 0 ? Math.max(v > 0 ? 4 : 0, Math.round((v / top) * 100)) : 0));
+}
+export const HELP_NOTE = "Needs help: an average best quest score under 60% over the last 30 days (at least 3 quests), or no activity for 7 days. These two windows do not follow the dates above.";

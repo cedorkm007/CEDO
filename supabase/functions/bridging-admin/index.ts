@@ -70,6 +70,8 @@ Deno.serve(async (req: Request) => {
     }),
     isAdmin: async token => !!(await asCaller(token).rpc("bridging_admin_me")).data,
     hasProfile: async userId => !!(await admin.from("bridging_profiles").select("user_id").eq("user_id", userId).maybeSingle()).data,
+    isTeacherOf: async (token, userId) => (await asCaller(token).rpc("bridging_teacher_can_reset", { p_student: userId })).data === true,
+    afterTeacherReset: async (token, userId) => ({ error: (await asCaller(token).rpc("bridging_teacher_after_reset", { p_student: userId })).error?.message }),
     afterReset: async (token, userId) => ({ error: (await asCaller(token).rpc("bridging_admin_after_reset", { p_user: userId })).error?.message }),
     beforeDelete: async (token, userId) => ({ error: (await asCaller(token).rpc("bridging_admin_before_delete", { p_user: userId })).error?.message }),
     deleteAccount: async userId => ({ error: (await admin.auth.admin.deleteUser(userId)).error?.message }),

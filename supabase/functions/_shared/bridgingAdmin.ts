@@ -4,6 +4,7 @@
 //                   in the Bridging project. The staff password is never sent here, only the proof of the sign-in.
 //   reset_password  An administrator gets a temporary password for a student or teacher (shown once; must be changed at the next sign-in).
 //   delete_account  An administrator deletes a student or teacher account for good.
+//   teacher_reset_password  A teacher gives a temporary password to a student they confirmed (the database checks the link and writes the action log).
 import { generateTemporaryPassword } from "./passwordPolicy.ts";
 
 export const ADMIN_TAG = "bridging_admin";
@@ -32,6 +33,9 @@ export interface BridgingAdminDeps {
   isAdmin(callerToken: string): Promise<boolean>;
   /** Only students and teachers: administrators' own accounts have no profile and can never be reset or deleted from here. */
   hasProfile(userId: string): Promise<boolean>;
+  /** Whether the person calling is an approved teacher with this student among their confirmed students. */
+  isTeacherOf(callerToken: string, userId: string): Promise<boolean>;
+  afterTeacherReset(callerToken: string, userId: string): Promise<{ error?: string }>;
   afterReset(callerToken: string, userId: string): Promise<{ error?: string }>;
   beforeDelete(callerToken: string, userId: string): Promise<{ error?: string }>;
   deleteAccount(userId: string): Promise<{ error?: string }>;
@@ -90,7 +94,17 @@ export async function handleBridgingAdmin(body: Record<string, unknown>, ip: str
   const action = String(body.action ?? "");
   if (!(await deps.isReady())) return fail(500, "The administrator side is not set up yet (run bridging_phase2_setup.sql in the Bridging project).");
   if (action === "session") return openAdminSession(body, ip, deps);
-  if (action !== "reset_password" && action !== "delete_account") return fail(400, "Unknown request.");
+  if (action !== "reset_password" && action !== "delete_account" && action !== "teacher_reset_password") return fail(400, "Unknown request.");
+
+  if (action === "teacher_reset_password") {
+    const student = String(body.userId ?? "");
+    if (!(await deps.allowAttempt(ip, 60, 300))) return fail(429, "Too many attempts from this connection. Please wait a while and try again.");
+    if (!callerToken || !/^[0-9a-f-]{36}$/i.test(student) || !(await deps.isTeacherOf(callerToken, student))) return fail(403, "You can only give a new password to a student you confirmed.");
+    const password = generateTemporaryPassword();
+    if ((await deps.setPassword(student, password)).error) return fail(500, "Couldn't reset the password. Please try again.");
+    const noted = await deps.afterTeacherReset(callerToken, student);
+    return done({ password, warning: noted.error ? "The password was reset, but it could not be noted. The student is not forced to change it." : undefined });
+  }
 
   if (!callerToken || !(await deps.isAdmin(callerToken))) return fail(403, "Your administrator sign-in has expired. Please sign in again.");
   const userId = String(body.userId ?? "");

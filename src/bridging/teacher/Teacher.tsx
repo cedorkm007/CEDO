@@ -8,6 +8,7 @@ import { Button, Card, ErrorText, TextInput } from "../ui";
 import { buildXlsx } from "../../lib/xlsxLite";
 import { Announcements } from "../pages/Screens";
 import { Heading, TIER_LABEL, useFetch, Waiting } from "../student/parts";
+import { Modal } from "../admin/parts";
 import type { Answer } from "../student/studentApi";
 import { dayName, percent } from "../student/studentLogic";
 import { day, exportTable, facts, type Summary, type Switches } from "./teacherLogic";
@@ -130,10 +131,19 @@ export function TeacherStudent({ options }: { options: Options }) {
   const { data, error, reload } = useFetch(() => rpc<StudentData>("bridging_teacher_student", { p_student: id }), id);
   const [asking, setAsking] = useState(false);
   const [problem, setProblem] = useState("");
+  const [resetting, setResetting] = useState<"ask" | "busy" | { password: string; warning?: string } | null>(null);
   const subject = (key: string) => options.subjects.find(s => s.key === key)?.name ?? key;
   async function remove() {
     const out = await rpc("bridging_teacher_remove", { p_student: id });
     if (out.ok === false) setProblem(out.error); else navigate("/teacher", { replace: true });
+  }
+  async function giveNewPassword() {
+    setResetting("busy"); setProblem("");
+    const { data: answer, error: failed } = await db.functions.invoke("bridging-admin", { body: { action: "teacher_reset_password", userId: id } });
+    const said = failed ? await (failed as { context?: Response }).context?.json?.().catch(() => null) as { error?: string } | null : null;
+    const result = answer as { password?: string; warning?: string; error?: string } | null;
+    if (failed || !result?.password) { setResetting(null); setProblem(said?.error ?? result?.error ?? "Couldn't reach the service. Check your connection and try again."); return; }
+    setResetting({ password: result.password, warning: result.warning });
   }
   const back = <Link to="/teacher" className="inline-flex items-center gap-1.5 text-[14px] font-bold text-white/80"><ArrowLeft size={16} aria-hidden="true" /> My students</Link>;
   if (!data) return <div className="space-y-4">{back}<Waiting error={error} retry={() => void reload()} /></div>;
@@ -172,7 +182,25 @@ export function TeacherStudent({ options }: { options: Options }) {
           <p className="text-[14px] text-slate-700">Remove {data.summary.name} from your students? You will no longer see their results. Their account is not changed.</p>
           <div className="flex gap-2"><Button variant="ghost" onClick={() => setAsking(false)}>Cancel</Button><Button variant="danger" onClick={() => void remove()}>Remove</Button></div>
         </Card>
-      ) : <Button variant="ghost" onClick={() => setAsking(true)}>Remove from my students</Button>}
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <Button variant="ghost" onClick={() => setResetting("ask")}>Give a new password</Button>
+          <Button variant="ghost" onClick={() => setAsking(true)}>Remove from my students</Button>
+        </div>
+      )}
+      {resetting === "ask" || resetting === "busy" ? (
+        <Modal title="Give a new password?" onClose={() => setResetting(null)}>
+          <p className="text-[14.5px] text-slate-700">{data.summary.name}'s old password stops working. You get a temporary password to tell them; they must choose their own when they sign in. This is recorded.</p>
+          <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setResetting(null)}>Cancel</Button><Button disabled={resetting === "busy"} onClick={() => void giveNewPassword()}>{resetting === "busy" ? "Please wait…" : "Give new password"}</Button></div>
+        </Modal>
+      ) : resetting ? (
+        <Modal title="Temporary password" onClose={() => setResetting(null)}>
+          <p className="text-[14.5px] text-slate-700">Tell this to {data.summary.name}. It is shown only once.</p>
+          <p className="select-all rounded-xl border-2 border-[#f4c430] bg-amber-50 px-4 py-3 text-center font-mono text-[20px] font-bold text-[#1e3a5f]">{resetting.password}</p>
+          <ErrorText>{resetting.warning}</ErrorText>
+          <Button className="w-full" onClick={() => setResetting(null)}>Done</Button>
+        </Modal>
+      ) : null}
     </div>
   );
 }
