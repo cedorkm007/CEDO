@@ -13,7 +13,7 @@ import { Thumb } from "./RenewalEnteredGradesTab";
 import { fetchRecordEnteredGrades, type RecordEnteredGrades } from "../enteredGradesApi";
 import { RenewalCsrSection } from "./RenewalCsrSection";
 import { confirmDivisionHeadDecision, fetchDivisionHeadStatus, sendToDivisionHead, type DivisionHeadStatus } from "../divisionHeadApi";
-import { approveEndorsement, fetchTerminationSignatories, returnEndorsement, type TerminationSignatory } from "../consultRenewalApi";
+import { allowResubmission, approveEndorsement, fetchTerminationSignatories, returnEndorsement, type TerminationSignatory } from "../consultRenewalApi";
 import { ConsultationTypeEditor } from "../appointments/ConsultationTypeEditor";
 import { downloadRenewalRemovalForm } from "@/lib/removalFormApi";
 import { statusLine } from "@/lib/academicScreen";
@@ -38,6 +38,7 @@ export function RenewalDetailView({ recordId, canAct, canReviewDocuments = false
   const [dh, setDh] = useState<DivisionHeadStatus | null>(null);
   const [acad, setAcad] = useState<ScholarStatusInfo | null>(null);      // the scholar's academic status and the passing GWA used for it
   const [fileError, setFileError] = useState("");
+  const [busyDoc, setBusyDoc] = useState("");
   const [reviewing, setReviewing] = useState<{ doc: DetailDocument; approve: boolean } | null>(null);
   const [signatories, setSignatories] = useState<TerminationSignatory[] | null>(null);      // who can sign the termination form of a removal (the list the evaluator chooses from)
   const [chosenSignatory, setChosenSignatory] = useState("");
@@ -69,6 +70,15 @@ export function RenewalDetailView({ recordId, canAct, canReviewDocuments = false
     if (r.ok) { setFileError(""); window.open(r.url, "_blank", "noopener"); } else setFileError(r.error);
   }
   async function after() { onChanged(); await load(); }
+  /** A RENEWED scholar's submitted document is opened for resubmission: the scholar can upload a new file, and the renewal itself is not changed. */
+  async function reopen(d: DetailDocument) {
+    if (!window.confirm(`Allow ${detail?.scholar.name ?? "the scholar"} to send a new ${DOC_LABEL[d.kind].toLowerCase()}? The scholar is told and can upload a new file; the old one is deleted when the new one is uploaded. The renewal stays as it is (it is NOT reverted).`)) return;
+    setBusyDoc(d.id); setFileError("");
+    const x = await allowResubmission(d.id);
+    setBusyDoc("");
+    if (!x.ok) setFileError(x.error);
+    await after();
+  }
 
   if (error) return <div><button onClick={onBack} className="mb-3 inline-flex items-center gap-1 text-[14px] font-semibold text-[#00709f] hover:underline"><ArrowLeft size={15} aria-hidden="true" /> Back</button><p role="alert" className="text-[14px] text-red-700">{error}</p></div>;
   if (!detail) return <p className="text-[14px] text-slate-700 flex items-center gap-2"><Loader2 size={15} className="animate-spin" aria-hidden="true" /> Loading…</p>;
@@ -84,6 +94,9 @@ export function RenewalDetailView({ recordId, canAct, canReviewDocuments = false
   const active = !["renewed", "removed", "reconsidered", "division_head_approved", "late_declined", "not_required", "returned", "late_pending", "endorsed_division_head", "endorsed_for_approval", "awaiting_documents"].includes(r.stage);
   const sentBack = dh?.status === "reconsideration_requested";
   const withDivisionHead = dh?.status === "forwarded_to_division_head";
+  const renewedDone = r.stage === "renewed";
+  const reviewable = canReviewDocuments || (canAct && renewedDone);      // for a renewed scholar the evaluator approves or returns the NEW file after a resubmission
+  const canReopen = canAct && renewedDone;
   const awaitingFinal = dh?.status === "division_head_approved";      // approved and signed; the consulting staff member makes the final decision
 
   return (
@@ -270,17 +283,21 @@ export function RenewalDetailView({ recordId, canAct, canReviewDocuments = false
                 <Paperclip size={14} aria-hidden="true" /> <span className="text-slate-700">{DOC_LABEL[d.kind]}:</span>
                 <button onClick={() => void openFile(d.storagePath)} className="font-semibold text-[#00709f] hover:underline">{d.fileName}</button>
                 <span className="text-slate-600">· {formatDay(d.uploadedAt)} · {d.status === "accepted" ? "approved" : d.status === "returned" ? "returned" : "waiting for review"}</span>
-                {canReviewDocuments && d.status === "submitted" && (
+                {canReopen && DOC_NEEDS_APPROVAL.includes(d.kind) && (d.status === "accepted" || d.status === "submitted") && (
+                  <button type="button" onClick={() => void reopen(d)} disabled={busyDoc === d.id} className="rounded-md border border-[#062444]/40 bg-white px-2.5 py-1 text-[13px] font-bold text-[#062444] hover:bg-[#f7f9fc] disabled:opacity-60">Allow resubmission</button>
+                )}
+                {reviewable && d.status === "submitted" && (
                   <span className="flex gap-2">
                     <button onClick={() => setReviewing({ doc: d, approve: true })} className="rounded-md bg-green-800 px-2.5 py-1 text-[13px] font-bold text-white hover:bg-green-900">Approve</button>
                     <button onClick={() => setReviewing({ doc: d, approve: false })} className="rounded-md border border-red-700 px-2.5 py-1 text-[13px] font-bold text-red-800 hover:bg-red-50">Return</button>
                   </span>
                 )}
-                {!canReviewDocuments && d.status === "submitted" && DOC_NEEDS_APPROVAL.includes(d.kind) && <span className="text-[13.5px] text-slate-700">Waiting for the consultation staff</span>}
+                {!reviewable && d.status === "submitted" && DOC_NEEDS_APPROVAL.includes(d.kind) && <span className="text-[13.5px] text-slate-700">Waiting for the consultation staff</span>}
               </li>
             ))}
           </ul>
         )}
+        {canReopen && detail.documents.some(d => DOC_NEEDS_APPROVAL.includes(d.kind)) && <p className="mt-2 text-[13.5px] text-slate-600">“Allow resubmission” lets the scholar send a new file. The renewal is not reverted: it stays Renewed, with the same status and certificate.</p>}
         {fileError && <p role="alert" className="mt-2 text-red-700">{fileError}</p>}
       </Section>
 
@@ -304,7 +321,7 @@ export function RenewalDetailView({ recordId, canAct, canReviewDocuments = false
         <ReasonDialog
           title={reviewing.approve ? `Approve the ${DOC_LABEL[reviewing.doc.kind].toLowerCase()}` : `Return the ${DOC_LABEL[reviewing.doc.kind].toLowerCase()}`}
           intro={reviewing.approve
-            ? (reviewing.doc.kind !== "prospectus" ? <>{s.name} will be told the {DOC_LABEL[reviewing.doc.kind].toLowerCase()} is approved and can then book a consultation.</> : <>{s.name} will be told the document was approved.</>)
+            ? (renewedDone ? <>{s.name} will be told the {DOC_LABEL[reviewing.doc.kind].toLowerCase()} is approved. The renewal is not affected.</> : reviewing.doc.kind !== "prospectus" ? <>{s.name} will be told the {DOC_LABEL[reviewing.doc.kind].toLowerCase()} is approved and can then book a consultation.</> : <>{s.name} will be told the document was approved.</>)
             : <>{s.name} will see your comment and must upload a new file.{reviewing.doc.kind !== "prospectus" && detail.nextConsultation ? " Their booked consultation will be CANCELLED until the new one is approved." : ""}</>}
           label={reviewing.approve ? "Note (optional)" : "What should the scholar fix?"} required={!reviewing.approve} minLength={5}
           confirmLabel={reviewing.approve ? "Approve" : "Return to the scholar"} danger={!reviewing.approve} onCancel={() => setReviewing(null)}
