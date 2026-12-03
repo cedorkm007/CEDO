@@ -78,6 +78,8 @@ export async function bridgingAdminStandIn(db, { signIn, hasTwoStep = () => fals
     openSession: async (...args) => { try { await service("select bridging_admin_session_open($1, $2, $3, $4)", args); return {}; } catch (e) { return { error: e.message }; } },
     isAdmin: async token => { const r = await asCaller(token, "select bridging_admin_me() r"); return !!r.value?.r; },
     hasProfile: async id => (await rows("select 1 from public.bridging_profiles where user_id = $1", [id])).length > 0,
+    isTeacherOf: async (token, id) => { const r = await asCaller(token, "select bridging_teacher_can_reset($1) r", [id]); return r.value?.r === true; },
+    afterTeacherReset: async (token, id) => ({ error: (await asCaller(token, "select bridging_teacher_after_reset($1)", [id])).error }),
     afterReset: async (token, id) => ({ error: (await asCaller(token, "select bridging_admin_after_reset($1)", [id])).error }),
     beforeDelete: async (token, id) => ({ error: (await asCaller(token, "select bridging_admin_before_delete($1)", [id])).error }),
     deleteAccount: async id => { await db.query("delete from auth.users where id = $1", [id]); return {}; },
@@ -89,6 +91,6 @@ export async function openBridgingDb({ install = true } = {}) {
   const db = new PGlite("memory://", { extensions: { pg_trgm, pgcrypto } });
   await db.waitReady;
   for (const stmt of splitSql(fs.readFileSync(path.join(ROOT, "localdemo/stubs.sql"), "utf8"))) await db.exec(stmt);
-  if (install) for (const file of ["bridging_phase1_setup.sql", "bridging_phase1_test_schools.sql", "bridging_phase2_setup.sql", "bridging_phase3_setup.sql", "bridging_phase4_setup.sql"]) await db.exec(fs.readFileSync(path.join(ROOT, "bridging_sql", file), "utf8"));
+  if (install) for (const file of ["bridging_phase1_setup.sql", "bridging_phase1_test_schools.sql", "bridging_phase2_setup.sql", "bridging_phase3_setup.sql", "bridging_phase4_setup.sql", "bridging_phase5_setup.sql"]) await db.exec(fs.readFileSync(path.join(ROOT, "bridging_sql", file), "utf8"));
   return db;
 }

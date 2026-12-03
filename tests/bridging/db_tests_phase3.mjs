@@ -150,6 +150,7 @@ await q("delete from auth.users where id = $1", [ana]);
 const left = (await q("select (select count(*)::int from bridging_quiz_attempts where student_id = $1) a, (select count(*)::int from bridging_quiz_items) i", [ana]))[0];
 const reinstall = await file("bridging_sql/bridging_phase3_setup.sql");
 const tooSoon = await file("bridging_sql/undo_bridging_phase3_setup.sql");
+await file("bridging_sql/undo_bridging_phase5_setup.sql");
 await file("bridging_sql/undo_bridging_phase4_setup.sql");
 const wrongOrder = await file("bridging_sql/undo_bridging_phase2_setup.sql");
 const undo3 = await file("bridging_sql/undo_bridging_phase3_setup.sql");

@@ -130,9 +130,11 @@ await q("delete from auth.users where id = $1", [cora]);
 const afterDelete = (await home(T)).students.length;
 const again = await file("bridging_sql/bridging_phase4_setup.sql");
 const keptSetting = (await home(T)).switches.ranking;
+await file("bridging_sql/undo_bridging_phase5_setup.sql");
 const undo = await file("bridging_sql/undo_bridging_phase4_setup.sql");
 const left = (await q("select to_regclass('public.bridging_teacher_view') is null a, (select count(*)::int from bridging_links where status = 'confirmed') c"))[0];
 const redo = await file("bridging_sql/bridging_phase4_setup.sql");
+await file("bridging_sql/bridging_phase5_setup.sql");
 check("5 a deactivated teacher is shut out; running the file again keeps the switches; undo removes the teacher side but keeps the links",
   !blocked.ok && afterDelete === 2 && again.ok && keptSetting === true && undo.ok && left.a && left.c === 3 && redo.ok,
   `${blocked.ok} ${afterDelete} ${again.msg ?? ""} ${keptSetting} ${undo.msg ?? ""} ${left.c} ${redo.msg ?? ""}`);

@@ -1,5 +1,6 @@
 // Students, teachers and their requests: search, filters, paging, export, approval, deactivate, password reset, deletion.
 import { useState } from "react";
+import { useNavigate } from "react-router";
 import { levelLabel, LEVELS } from "../logic";
 import { Button, Card, ErrorText, OkText, Select, TextInput } from "../ui";
 import { buildXlsx } from "../../lib/xlsxLite";
@@ -56,6 +57,7 @@ export function People({ role }: { role: "student" | "teacher" }) {
   const [password, setPassword] = useState<{ value: string; warning?: string } | null>(null);
   const [exporting, setExporting] = useState(false);
   const [problem, setProblem] = useState("");
+  const navigate = useNavigate();
   const set = (patch: Partial<api.PeopleFilter>) => { setFilter(f => ({ ...f, ...patch })); setPage(0); };
 
   const list = useLoad(() => api.people(filter, SIZE, page * SIZE), JSON.stringify([filter, page]));
@@ -81,6 +83,7 @@ export function People({ role }: { role: "student" | "teacher" }) {
       : [full(p), p.username, p.school, p.levels.map(levelLabel).join(", "), p.subjects.join(", "), STATUS_LABELS[p.status] ?? p.status, p.employeeId ?? "", p.workEmail ?? "", p.contactEmail ?? "", showWhen(p.createdAt)]);
     const bytes = await buildXlsx({ name: student ? "Students" : "Teachers", rows: [head.map(v => ({ value: v, style: "header" as const })), ...body], widths: head.map((_, i) => (i === 0 || i === 2 ? 30 : 18)) });
     saveFile(`bridging-${student ? "students" : "teachers"}.xlsx`, bytes as BlobPart, XLSX_TYPE);
+    void api.noteExport(student ? "students (people list)" : "teachers (people list)", all.length);   // for the action log
     setExporting(false);
   }
 
@@ -113,6 +116,7 @@ export function People({ role }: { role: "student" | "teacher" }) {
               <div className="flex flex-wrap gap-1.5">
                 {role === "teacher" && (p.status === "pending" || p.status === "declined") && <Small tone="strong" onClick={() => setAction({ kind: "approve", userId: p.userId, name: full(p) })}>Approve</Small>}
                 {role === "teacher" && p.status === "pending" && <Small onClick={() => setAction({ kind: "decline", userId: p.userId, name: full(p) })}>Decline</Small>}
+                {role === "student" && <Small onClick={() => navigate(`/admin/student/${p.userId}`)}>View</Small>}
                 {p.status === "active" && <Small onClick={() => setAction({ kind: "deactivate", userId: p.userId, name: full(p) })}>Deactivate</Small>}
                 {p.status === "deactivated" && <Small onClick={() => setAction({ kind: "reactivate", userId: p.userId, name: full(p) })}>Reactivate</Small>}
                 <Small onClick={() => setAction({ kind: "reset", userId: p.userId, name: full(p) })}>Reset password</Small>

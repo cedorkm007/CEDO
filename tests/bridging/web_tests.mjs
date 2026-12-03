@@ -106,7 +106,7 @@ const deps = (over = {}, main = {}) => ({
   main: { user: async t => (t ? { id: "11111111-1111-1111-1111-111111111111", twoStep: false } : null), profile: async () => ({ username: "ana", name: "Ana" }), hasTag: async () => true, passwordChangeRequired: async () => false, ...main },
   findAdminAccount: async () => null, createAccount: async email => { calls.push(email); return { id: "u1" }; },
   setPassword: async () => ({}), signIn: async () => ({ access_token: "a", refresh_token: "r" }), openSession: async () => { calls.push("session"); return {}; },
-  isAdmin: async t => t === "admin", hasProfile: async id => id.startsWith("2"), afterReset: async () => ({}), beforeDelete: async () => ({}), deleteAccount: async () => { calls.push("deleted"); return {}; }, ...over,
+  isAdmin: async t => t === "admin", hasProfile: async id => id.startsWith("2"), isTeacherOf: async (t, id) => t === "teacher" && id.startsWith("2"), afterTeacherReset: async () => ({}), afterReset: async () => ({}), beforeDelete: async () => ({}), deleteAccount: async () => { calls.push("deleted"); return {}; }, ...over,
 });
 const run = (body, d = deps(), caller = "") => S.handleBridgingAdmin(body, "ip", caller, d);
 const refused = await Promise.all([
@@ -122,12 +122,20 @@ const refused = await Promise.all([
 const nothingDone = calls.length === 0;
 const let_in = await run({ action: "session", mainToken: token("aal2") }, deps({}, { user: async () => ({ id: "11111111-1111-1111-1111-111111111111", twoStep: true }) }));
 const reset = await run({ action: "reset_password", userId: "22222222-2222-2222-2222-222222222222" }, deps(), "admin");
+// a teacher may reset only a student of theirs; being a teacher is not enough to delete or to reset as an administrator
+const mine = await run({ action: "teacher_reset_password", userId: "22222222-2222-2222-2222-222222222222" }, deps(), "teacher");
+const others = await Promise.all([
+  run({ action: "teacher_reset_password", userId: "33333333-3333-3333-3333-333333333333" }, deps(), "teacher"), run({ action: "teacher_reset_password", userId: "22222222-2222-2222-2222-222222222222" }, deps(), "student"),
+  run({ action: "teacher_reset_password", userId: "22222222-2222-2222-2222-222222222222" }, deps(), ""), run({ action: "delete_account", userId: "22222222-2222-2222-2222-222222222222" }, deps(), "teacher"),
+  run({ action: "reset_password", userId: "22222222-2222-2222-2222-222222222222" }, deps(), "teacher")]);
 test("only a staff account with the tag (and its code, when it has one) becomes administrator; administrators' own accounts cannot be deleted", () => {
   assert.deepEqual(refused.map(r => r.status), [401, 403, 403, 403, 403, 429, 403, 404]);
   assert.ok(nothingDone);
   assert.deepEqual(let_in.json, { access_token: "a", refresh_token: "r" });
   assert.deepEqual(calls.slice(0, 2), ["staff-11111111-1111-1111-1111-111111111111@bridging.cedo.local", "session"]);
   assert.ok(reset.json.password.length >= 12 && !reset.json.warning);
+  assert.ok(mine.status === 200 && mine.json.password.length >= 12);
+  assert.deepEqual(others.map(r => r.status), [403, 403, 403, 403, 403]);
 });
 
 // ── Phase 3 ──
@@ -155,6 +163,16 @@ test("the teacher's screen and spreadsheet carry only what is switched on", () =
   assert.deepEqual(TL.facts(full), ["1 quest · 50%", "No tests yet", "About 3 min in 30 days"]);
   assert.deepEqual(TL.facts({ ...bare, activity: { lastActive: null, quests: 1, tests: 0, days: 1 }, minutes: 0 }), ["Last active: Not yet", "1 quest and 0 tests done", "1 active day in 30", "Under a minute in 30 days"]);
   assert.deepEqual(TL.exportTable([full])[0], ["Name", "Level", "Quests", "Average best quest score (%)", "Tests", "Average test score (%)", "Minutes (30 days)"]);
+});
+
+// ── Phase 5 ──
+test("the monitoring dates default to the last 30 days (Philippine time), are checked, and the bars are drawn to scale", () => {
+  const f = A.defaultMonitor(new Date("2027-01-10T20:00:00Z"));   // already 11 January in the Philippines
+  assert.deepEqual([f.from, f.to], ["2026-12-13", "2027-01-11"]);
+  assert.deepEqual(A.monitorPayload({ ...f, school: "s", level: "" }), { school: "s", from: "2026-12-13", to: "2027-01-11" });
+  assert.deepEqual([A.monitorProblem(f), A.monitorProblem({ ...f, to: "2026-12-01" }) !== "", A.monitorProblem({ ...f, from: "2025-01-01" }) !== "", A.monitorProblem({ ...f, from: "" }) !== ""], ["", true, true, true]);
+  assert.deepEqual(A.barHeights([0, 1, 50, 100]), [0, 4, 50, 100]);
+  assert.deepEqual(A.barHeights([0, 0]), [0, 0]);
 });
 
 console.log(`${passed} passed`);
