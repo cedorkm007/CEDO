@@ -821,9 +821,17 @@ export async function fetchSdpReconsidered(schoolYear: string, semester: string,
   return out;
 }
 
-export async function fetchSdpOwed(schoolYear: string, semester: string): Promise<Map<string, { communityService: number; communityVolunteerism: number; formationProgram: number }>> {
+/**
+ * The added credits (3 + this) of the scholars on the page of the Checklist. Only the scholars on the page are asked about: the database hands back at most 1,000 rows per answer, and a
+ * semester can have thousands of scholars with added credits (after a big renewal), so asking about everyone left most of them showing "/3".
+ * scholars_sdp_extra_required_for comes from supabase_migration_sdp_checklist_owed_per_page.sql; before that is run the earlier function is used (correct only for the first 1,000).
+ */
+export async function fetchSdpOwed(schoolYear: string, semester: string, ids: string[]): Promise<Map<string, { communityService: number; communityVolunteerism: number; formationProgram: number }>> {
   const out = new Map<string, { communityService: number; communityVolunteerism: number; formationProgram: number }>();
-  const { data, error } = await supabase.rpc("scholars_sdp_extra_required", { p_school_year: schoolYear, p_semester: semester });
+  if (ids.length === 0) return out;
+  let res = await supabase.rpc("scholars_sdp_extra_required_for", { p_school_year: schoolYear, p_semester: semester, p_ids: ids });
+  if (res.error) res = await supabase.rpc("scholars_sdp_extra_required", { p_school_year: schoolYear, p_semester: semester });
+  const { data, error } = res;
   if (error || !Array.isArray(data)) return out;
   for (const r of data as { scholar_id_number: string; community_service: number; community_volunteerism: number; formation_program: number }[]) {
     out.set(String(r.scholar_id_number), { communityService: Number(r.community_service) || 0, communityVolunteerism: Number(r.community_volunteerism) || 0, formationProgram: Number(r.formation_program) || 0 });
