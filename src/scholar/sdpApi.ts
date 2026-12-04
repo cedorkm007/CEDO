@@ -202,6 +202,28 @@ export async function fetchAttendedSDPActivityIds(scholarIdNumber: string): Prom
   return new Set(data.map(r => String(r.activity_id)));
 }
 
+/** One line of the scholar's SDP credit history: an attendance that earned credit. */
+export interface SDPCreditEntry { id: string; activityId: string; activityName: string; category: SDPCategory | null; credits: number; date: string; schoolYear: string; semester: string; recordedAt: string }
+/**
+ * The scholar's SDP credit history, newest first: every attendance recorded for the scholar (the scholar can read only their own) with the activity's name, category and the credits it gave.
+ * The semester is the one the credit was counted in. Empty when there is none (or if it cannot be read).
+ */
+export async function fetchScholarSDPCreditHistory(scholarIdNumber: string): Promise<SDPCreditEntry[]> {
+  const { data, error } = await supabase.from("sdp_attendance").select("id, activity_id, attended_date, school_year, semester, created_at").eq("scholar_id_number", scholarIdNumber).order("attended_date", { ascending: false }).order("created_at", { ascending: false });
+  if (error || !data) return [];
+  const rows = data as { id: string; activity_id: string; attended_date: string; school_year: string | null; semester: string | null; created_at: string }[];
+  const ids = Array.from(new Set(rows.map(r => r.activity_id)));
+  const info = new Map<string, { name: string; category: SDPCategory | null; credits: number }>();
+  if (ids.length > 0) {
+    const a = await supabase.from("sdp_activities").select("id, name, category, credits").in("id", ids);
+    for (const x of (a.data ?? []) as { id: string; name: string; category: SDPCategory | null; credits: number | null }[]) info.set(String(x.id), { name: x.name, category: x.category, credits: Number(x.credits ?? 0) });
+  }
+  return rows.map(r => {
+    const i = info.get(String(r.activity_id));
+    return { id: String(r.id), activityId: String(r.activity_id), activityName: i?.name ?? "SDP activity", category: i?.category ?? null, credits: i?.credits ?? 0, date: String(r.attended_date), schoolYear: r.school_year ?? "", semester: r.semester ?? "", recordedAt: String(r.created_at) };
+  });
+}
+
 export type SDPCreditCounts = Record<SDPCategory, number>;
 
 /**
