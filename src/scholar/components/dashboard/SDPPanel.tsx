@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLiveReload } from "@/lib/liveUpdates";
 import { motion, AnimatePresence } from "motion/react";
-import { X, ClipboardList, Lightbulb, CheckCircle2, Camera, Clock3, AlertTriangle } from "lucide-react";
+import { X, ClipboardList, Lightbulb, CheckCircle2, Camera, Clock3, AlertTriangle, Search, History } from "lucide-react";
 import { SectionCard } from "./SectionCard";
+import { EMPTY_SDP_FILTERS, SDP_NO_CATEGORY, SDP_STATUS_OPTIONS, activityMatches, sdpFiltersActive, type SdpActivityFilters, type SdpStatusFilter } from "@/lib/sdpActivityFilter";
 import {
+  fetchScholarSDPCreditHistory, type SDPCreditEntry,
   fetchApprovedSDPActivities, fetchAttendedSDPActivityIds, fetchProgressActivityIds, fetchMyProgressSubmissions, getProgressPictureUrl, type ProgressSubmission, fetchScholarSDPOwed, fetchScholarSDPProgress, fetchScholarSDPRequirements, fetchScholarSDPView, type SDPOwedRow, SDP_CATEGORIES, subCategoryLabel, daySubName, manilaDay, scheduleDays,
   type SDPActivity, type SDPCreditCounts,
 } from "../../sdpApi";
@@ -162,6 +164,61 @@ function ActivityCard({ act, attended, onClick, progress }: { act: SDPActivity; 
   );
 }
 
+/** The scholar's SDP credit history: every attendance that earned credit, newest first, grouped by the semester it was counted in. */
+function CreditHistoryModal({ scholarIdNumber, onClose }: { scholarIdNumber: string; onClose: () => void }) {
+  const [entries, setEntries] = useState<SDPCreditEntry[] | null>(null);
+  useEffect(() => { let off = false; void fetchScholarSDPCreditHistory(scholarIdNumber).then(e => { if (!off) setEntries(e); }); return () => { off = true; }; }, [scholarIdNumber]);
+  const groups = useMemo(() => {
+    const map = new Map<string, SDPCreditEntry[]>();
+    for (const e of entries ?? []) { const k = e.schoolYear && e.semester ? `${e.schoolYear}|${e.semester}` : "none"; map.set(k, [...(map.get(k) ?? []), e]); }
+    return Array.from(map.entries());
+  }, [entries]);
+  const total = (entries ?? []).reduce((n, e) => n + e.credits, 0);
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[100] bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
+      <motion.div initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9 }} role="dialog" aria-label="SDP credit history"
+        className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex max-h-[calc(100dvh-2rem)] flex-col" onClick={e => e.stopPropagation()}>
+        <div className="bg-[#062444] px-6 py-5 flex shrink-0 items-start justify-between">
+          <div>
+            <p className="text-[#F3BC00] text-xs font-bold uppercase tracking-wide mb-1">SDP</p>
+            <h3 className="font-bold text-white text-xl leading-tight">My credit history</h3>
+          </div>
+          <button onClick={onClose} aria-label="Close" className="p-1 text-white/60 hover:text-white shrink-0 ml-4"><X className="w-5 h-5" /></button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-5" data-testid="sdp-credit-history">
+          {entries === null ? <p className="py-8 text-center text-sm text-slate-400">Loading…</p>
+          : entries.length === 0 ? <p className="py-8 text-center text-sm text-slate-500">No SDP credits have been recorded for you yet.</p>
+          : (
+            <>
+              <p className="mb-3 text-[13px] text-slate-600">{entries.length} attendance{entries.length === 1 ? "" : "s"} · <strong>{total} credit{total === 1 ? "" : "s"}</strong> in all. Newest first.</p>
+              {groups.map(([key, list]) => {
+                const [sy, sem] = key.split("|");
+                return (
+                  <section key={key} className="mb-4" aria-label={key === "none" ? "Semester not recorded" : termLabelOf(sy, sem)}>
+                    <h4 className="mb-1.5 flex items-center justify-between text-[12.5px] font-bold text-[#062444]"><span>{key === "none" ? "Semester not recorded" : termLabelOf(sy, sem)}</span><span className="text-slate-500 font-semibold">{list.reduce((n, e) => n + e.credits, 0)} credits</span></h4>
+                    <ul className="space-y-1.5">
+                      {list.map(e => (
+                        <li key={e.id} className="flex items-start justify-between gap-3 rounded-lg bg-[#f7f9fc] px-3 py-2">
+                          <div className="min-w-0">
+                            <p className="text-[13px] font-semibold text-[#062444] line-clamp-2">{e.activityName}</p>
+                            <p className="text-[11.5px] text-slate-500">{formatShortDate(e.date)}{e.category ? ` · ${SDP_CATEGORIES.find(c => c.key === e.category)?.label ?? e.category}` : ""}</p>
+                          </div>
+                          <span className="shrink-0 rounded-md bg-[#0088cc]/10 px-2 py-0.5 text-[12px] font-bold text-[#0077b6]">+{e.credits}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                );
+              })}
+            </>
+          )}
+        </div>
+        <div className="shrink-0 px-6 pb-5 pt-2"><button onClick={onClose} className="w-full bg-gray-100 text-gray-700 py-2.5 rounded-xl font-bold text-sm">Close</button></div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
 const CREDITS_REQUIRED = 3;   // the usual requirement; a scholar whose SDP reconsideration was approved owes more for the next semester (fetchScholarSDPRequirements)
 
 /**
@@ -252,6 +309,8 @@ export function SDPPanel({ scholarIdNumber }: SDPPanelProps) {
   const [loading, setLoading] = useState(!remembered);
   const [creditsLoading, setCreditsLoading] = useState(true);      // the credit boxes can arrive after the list
   const [selectedActivity, setSelectedActivity] = useState<SDPActivity | null>(null);
+  const [filters, setFilters] = useState<SdpActivityFilters>(EMPTY_SDP_FILTERS);      // the search box and the two filters above the list
+  const [showHistory, setShowHistory] = useState(false);      // the credit history window
   // activities that confirm attendance with a picture, and this scholar's own pictures
   const [progressIds, setProgressIds] = useState<Set<string>>(new Set());
   const [submissions, setSubmissions] = useState<Map<string, ProgressSubmission>>(new Map());
@@ -289,6 +348,13 @@ export function SDPPanel({ scholarIdNumber }: SDPPanelProps) {
     return () => clearInterval(t);
   }, [anyWaiting]);   // eslint-disable-line react-hooks/exhaustive-deps
 
+  // the activities that pass the search and the filters (the list is already here, so this is instant)
+  const shown = useMemo(() => activities.filter(act => activityMatches(
+    { id: act.id, name: act.name, organization: act.organization, venue: act.venue, category: act.category, subCategoryLabel: act.subCategory ? subCategoryLabel(act.subCategory) : "" }, filters,
+    { attended: attendedIds, ended: activityStatus(act).ended, categoryLabel: act.category ? (SDP_CATEGORIES.find(c => c.key === act.category)?.label ?? act.category) : "General" })), [activities, filters, attendedIds]);
+  const hasGeneral = activities.some(a => !a.category);
+  const filtering = sdpFiltersActive(filters);
+
   return (
     <SectionCard icon={<Lightbulb size={14} />} title="Scholars' Development Program (SDP)">
       {!creditsLoading && nextSemester && (
@@ -305,7 +371,31 @@ export function SDPPanel({ scholarIdNumber }: SDPPanelProps) {
 
       <div className="flex items-center gap-2 mb-3">
         <h4 className="text-[#062444] font-bold text-sm flex-1">SDP Activities</h4>
-        <span className="text-slate-400 text-xs">{activities.length} item{activities.length !== 1 ? "s" : ""}</span>
+        <button type="button" onClick={() => setShowHistory(true)} data-testid="sdp-history-button"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[#062444]/25 bg-white px-2.5 py-1.5 text-[12px] font-bold text-[#062444] hover:bg-[#f7f9fc]"><History size={13} aria-hidden="true" /> Credit history</button>
+        <span className="text-slate-400 text-xs">{filtering ? `${shown.length} of ${activities.length}` : activities.length} item{(filtering ? shown.length : activities.length) !== 1 ? "s" : ""}</span>
+      </div>
+
+      {/* Search and filters (done on this device: the list is already here) */}
+      <div className="mb-3 space-y-2" role="search" aria-label="Search and filter the SDP activities">
+        <div className="relative">
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+          <input type="search" value={filters.search} onChange={e => setFilters(f => ({ ...f, search: e.target.value }))} placeholder="Search activities" aria-label="Search SDP activities" data-testid="sdp-search"
+            className="w-full rounded-lg border border-[#062444]/20 bg-white py-2 pl-9 pr-3 text-[13px] text-slate-900 outline-none focus:border-[#062444]" />
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <select value={filters.category} onChange={e => setFilters(f => ({ ...f, category: e.target.value }))} aria-label="Filter by category" data-testid="sdp-filter-category"
+            className="rounded-lg border border-[#062444]/20 bg-white px-2 py-2 text-[12.5px] text-slate-900">
+            <option value="all">All categories</option>
+            {SDP_CATEGORIES.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
+            {hasGeneral && <option value={SDP_NO_CATEGORY}>General</option>}
+          </select>
+          <select value={filters.status} onChange={e => setFilters(f => ({ ...f, status: e.target.value as SdpStatusFilter }))} aria-label="Filter by status" data-testid="sdp-filter-status"
+            className="rounded-lg border border-[#062444]/20 bg-white px-2 py-2 text-[12.5px] text-slate-900">
+            {SDP_STATUS_OPTIONS.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
+          </select>
+        </div>
+        {filtering && <button type="button" onClick={() => setFilters(EMPTY_SDP_FILTERS)} className="text-[12.5px] font-semibold text-[#00709f] hover:underline">Clear search and filters</button>}
       </div>
 
       <div className="space-y-3">
@@ -316,13 +406,19 @@ export function SDPPanel({ scholarIdNumber }: SDPPanelProps) {
             <ClipboardList className="w-12 h-12 mx-auto mb-3 opacity-30" />
             <p className="text-sm">No SDP activities yet.</p>
           </div>
+        ) : shown.length === 0 ? (
+          <div className="text-center py-10 text-slate-500 bg-[#f7f9fc] rounded-2xl" data-testid="sdp-no-match">
+            <p className="text-sm">No activity matches your search or filters.</p>
+            <button type="button" onClick={() => setFilters(EMPTY_SDP_FILTERS)} className="mt-2 text-[13px] font-semibold text-[#00709f] hover:underline">Clear search and filters</button>
+          </div>
         ) : (
-          activities.map(act => <ActivityCard key={act.id} act={act} attended={attendedIds.has(act.id)} onClick={() => setSelectedActivity(act)} progress={{ enabled: progressIds.has(act.id), submission: submissions.get(act.id) }} />)
+          shown.map(act => <ActivityCard key={act.id} act={act} attended={attendedIds.has(act.id)} onClick={() => setSelectedActivity(act)} progress={{ enabled: progressIds.has(act.id), submission: submissions.get(act.id) }} />)
         )}
       </div>
 
       <AnimatePresence>
-        {selectedActivity && <ActivityDetailModal activity={selectedActivity} onClose={() => setSelectedActivity(null)} scholarIdNumber={scholarIdNumber} onSent={() => void loadAll(true)}
+        {showHistory && <CreditHistoryModal scholarIdNumber={scholarIdNumber} onClose={() => setShowHistory(false)} />}
+        {selectedActivity &&<ActivityDetailModal activity={selectedActivity} onClose={() => setSelectedActivity(null)} scholarIdNumber={scholarIdNumber} onSent={() => void loadAll(true)}
           progress={{ enabled: progressIds.has(selectedActivity.id), submission: submissions.get(selectedActivity.id) }} />}
       </AnimatePresence>
     </SectionCard>
