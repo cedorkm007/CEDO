@@ -236,7 +236,7 @@ export async function fetchScholarSDPRequirements(): Promise<SDPCreditCounts> {
   if (error || !Array.isArray(data)) return req;
   for (const row of data as { category: SDPCategory; required?: number }[]) {
     const n = Number(row.required);
-    if (row.category in req && Number.isFinite(n) && n > 0) req[row.category] = n;
+    if (row.category in req && Number.isFinite(n) && n >= 0) req[row.category] = n;      // 0 is allowed: CEDO can set a category to 0 for a semester
   }
   return req;
 }
@@ -348,4 +348,12 @@ export async function submitProgressPicture(args: {
 export async function getProgressPictureUrl(path: string): Promise<string | null> {
   const { data, error } = await supabase.storage.from(PROGRESS_BUCKET).createSignedUrl(path, 300);
   return error || !data ? null : data.signedUrl;
+}
+
+/** What CEDO changed in the requirement of the semester shown on the SDP tab (SDP Monitoring > Required Credits, supabase_migration_sdp_required_credits.sql). Empty if nothing was changed, or before that database update. */
+export interface SDPRequirementChange { category: SDPCategory; required: number; reason: string }
+export async function fetchScholarSDPRequirementChanges(): Promise<SDPRequirementChange[]> {
+  const { data, error } = await supabase.rpc("fetch_scholar_sdp_adjustment");
+  if (error || !Array.isArray(data)) return [];
+  return (data as { category: SDPCategory; required: number; reason?: string }[]).map(r => ({ category: r.category, required: Number(r.required), reason: String(r.reason ?? "") }));
 }
