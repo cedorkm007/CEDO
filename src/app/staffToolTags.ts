@@ -109,6 +109,11 @@ export const STAFF_TOOL_TAGS: StaffToolTag[] = [
     description: "Runs the Kagay-anon Bridging Application (/bridging/admin): question bank and schedules, schools, teacher approval, student and teacher accounts, announcements and its privacy settings. The person signs in there with this staff account.",
   },
   {
+    key: "faq_admin",
+    label: "FAQ Manager",
+    description: "Writes and keeps the answers (FAQs) that scholars get in the portal chat: topics, FAQs in English, Filipino and Bisaya, keywords, search testing, import/export, and the chat's settings and word lists. Cannot see any scholar's conversation.",
+  },
+  {
     key: "scholar_renewal_evaluator",
     label: "Scholar Renewal Evaluator",
     description: "Opens renewal windows, reviews renewal applications, accepts or declines late ones, confirms every renewal, and decides INC cases after the deadline.",

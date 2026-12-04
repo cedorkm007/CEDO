@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { canSeeScholarRenewal } from "@/lib/renewalAccess";
 import { canUseStorageTool } from "@/lib/storageToolAccess";
-import { User, CheckSquare, Award, FileText, ChevronDown, Users, ClipboardCheck, Lock, GraduationCap, Lightbulb, Users2, Video, BarChart3, FlaskConical, Trophy, HandCoins, HeartHandshake, BookOpenCheck, QrCode, MonitorPlay, ClipboardList, RotateCw, HardDrive, Library as BridgingIcon } from "lucide-react";
+import { canUseFaqManager } from "@/faqmanager/faqLogic";
+import { User, CheckSquare, Award, FileText, ChevronDown, Users, ClipboardCheck, Lock, GraduationCap, Lightbulb, Users2, Video, BarChart3, FlaskConical, Trophy, HandCoins, HeartHandshake, BookOpenCheck, QrCode, MonitorPlay, ClipboardList, RotateCw, HardDrive, MessageCircleQuestion, Library as BridgingIcon } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarSeparator,
   SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarMenuSub, SidebarMenuSubItem, SidebarMenuSubButton,
@@ -167,6 +168,7 @@ export function AppSidebar({ user, page, setPage }: { user: UserProfile; page: P
     || user.tags.includes("bridging_admin")
     || canSeeScholarRenewal(user)
     || canUseStorageTool(user)
+    || canUseFaqManager(user)
     || user.hasMonitorAssignment
     || user.username.toLowerCase() === IT_ADMIN_USERNAME;
 
@@ -419,6 +421,13 @@ export function AppSidebar({ user, page, setPage }: { user: UserProfile; page: P
                     <SidebarMenuItem className="min-w-0">
                       <SidebarMenuButton isActive={page === "storageTool"} onClick={() => setPage("storageTool")} className="data-[active=true]:bg-sky-100 data-[active=true]:text-sky-900">
                         <HardDrive /> <span className="truncate">Storage Tool</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )}
+                  {canUseFaqManager(user) && (
+                    <SidebarMenuItem className="min-w-0">
+                      <SidebarMenuButton isActive={page === "faqManager"} onClick={() => setPage("faqManager")} className="data-[active=true]:bg-sky-100 data-[active=true]:text-sky-900">
+                        <MessageCircleQuestion /> <span className="truncate">FAQ Manager</span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   )}
