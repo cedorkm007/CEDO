@@ -102,5 +102,15 @@ const cnt = (await attempt(COUNSELOR, "select * from public.renewal_consult_case
 check("7 after the undo the column and the group are gone, a renewed case is no longer listed, and the counts have their 3 numbers again", cols === 0 && afterUndo.length === 0 && !("renewed_count" in cnt) && "ready_count" in cnt, JSON.stringify([cols, afterUndo.length, cnt]));
 await db.exec(read(NEW));
 check("8 and the file can be run again after an undo", (await q("select to_regprocedure('public._renewal_has_reopened(uuid)') p"))[0].p !== null);
+// 9. a function stored with Windows line endings and extra spaces (as when an earlier file was pasted from a Windows editor) is still recognised
+await db.exec(read(UNDO));
+for (const sig of ["public.renewal_consult_cases_page(text,text,text,text,integer,integer,uuid)", "public.renewal_consult_case_terms()"]) {
+  const def = (await q("select pg_get_functiondef($1::regprocedure) d", [sig]))[0].d;
+  await db.exec(def.split("\n").join("\r\n").split(" where r.stage").join("  where  r.stage"));
+}
+let mangledOk = true, mangledMsg = "";
+try { await db.exec(read(NEW)); } catch (e) { mangledOk = false; mangledMsg = String(e.message); }
+check("9 a stored function with Windows line endings and extra spaces is still changed by the file (and the file would name the change that did not match)", mangledOk && (await mine("renewed")).length === 1, mangledMsg);
 console.log(`\n${passed} passed${failed ? `, ${failed} FAILED` : ""}`);
 process.exit(failed ? 1 : 0);
+

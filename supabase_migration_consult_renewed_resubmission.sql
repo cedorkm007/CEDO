@@ -44,7 +44,10 @@ do $$
 declare
   rule record;
   v_def text;
+  v_pat text;
+  v_pat_done text;
   v_n integer;
+  v_i integer := 0;
 begin
   for rule in
     select * from (values
@@ -82,13 +85,17 @@ begin
            or (r.stage = 'renewed' and public._renewal_has_reopened(r.id)))$q$, 1)
     ) as t(sig, f, t, n)
   loop
-    v_def := replace(pg_get_functiondef(rule.sig::regprocedure), E'\r', '');      -- (a file saved with Windows line endings must not matter)
-    v_n := (length(v_def) - length(replace(v_def, rule.f, ''))) / length(rule.f);
-    if v_n = 0 and position(rule.t in v_def) > 0 then continue; end if;      -- already done (this file was run before)
+    v_i := v_i + 1;
+    -- the text to find is matched ignoring differences in spaces, tabs and line endings (a file saved on Windows must not matter)
+    v_def := pg_get_functiondef(rule.sig::regprocedure);
+    v_pat := regexp_replace(regexp_replace(rule.f, '([][\\^$.|?*+(){}])', '\\\1', 'g'), '\s+', '\\s+', 'g');
+    v_pat_done := regexp_replace(regexp_replace(rule.t, '([][\\^$.|?*+(){}])', '\\\1', 'g'), '\s+', '\\s+', 'g');
+    select count(*) into v_n from regexp_matches(v_def, v_pat, 'g');
+    if v_n = 0 and v_def ~ v_pat_done then continue; end if;      -- already done (this file was run before)
     if v_n <> rule.n then
-      raise exception 'STOPPED, nothing changed: % does not look as expected (found % place(s) to change, expected %). Please tell the developer.', rule.sig, v_n, rule.n;
+      raise exception 'STOPPED, nothing changed: % does not look as expected (change number %: found % place(s), expected %). Please send this message to the developer.', rule.sig, v_i, v_n, rule.n;
     end if;
-    execute replace(v_def, rule.f, rule.t);
+    execute regexp_replace(v_def, v_pat, replace(rule.t, '\', '\\'), 'g');
   end loop;
 end $$;
 

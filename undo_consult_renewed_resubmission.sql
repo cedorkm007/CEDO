@@ -10,6 +10,7 @@ do $$
 declare
   rule record;
   v_def text;
+  v_pat text;
   v_n integer;
 begin
   for rule in
@@ -44,9 +45,10 @@ begin
     where r.stage in ('needs_study_plan_consultation', 'ready_for_endorsement', 'endorsed_for_approval', 'awaiting_documents', 'needs_inc_letter_consultation', 'inc_waiting_compliance', 'inc_deadline_passed')$q$)
     ) as t(sig, f, t)
   loop
-    v_def := replace(pg_get_functiondef(rule.sig::regprocedure), E'\r', '');      -- (a file saved with Windows line endings must not matter)
-    v_n := (length(v_def) - length(replace(v_def, rule.f, ''))) / length(rule.f);
-    if v_n > 0 then execute replace(v_def, rule.f, rule.t); end if;      -- nothing to undo if this function was never changed
+    v_def := pg_get_functiondef(rule.sig::regprocedure);
+    v_pat := regexp_replace(regexp_replace(rule.f, '([][\\^$.|?*+(){}])', '\\\1', 'g'), '\s+', '\\s+', 'g');
+    select count(*) into v_n from regexp_matches(v_def, v_pat, 'g');
+    if v_n > 0 then execute regexp_replace(v_def, v_pat, replace(rule.t, '\', '\\'), 'g'); end if;      -- nothing to undo if this function was never changed
   end loop;
 end $$;
 
