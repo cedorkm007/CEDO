@@ -22,7 +22,7 @@ import {
 
 const DOC_KINDS = ["inc_letter", "study_plan", "clearance"] as const;
 const FIELD = "rounded-lg border border-[#062444]/25 bg-white px-2.5 py-2 text-[14px] text-slate-900";
-const GROUP_CHIP: Record<string, string> = { ready: "border-green-400 bg-green-50 text-green-900", work: "border-sky-400 bg-sky-50 text-sky-900", sent: "border-slate-300 bg-slate-50 text-slate-800" };
+const GROUP_CHIP: Record<string, string> = { ready: "border-green-400 bg-green-50 text-green-900", work: "border-sky-400 bg-sky-50 text-sky-900", sent: "border-slate-300 bg-slate-50 text-slate-800", renewed: "border-emerald-400 bg-emerald-50 text-emerald-900" };
 
 function DocChip({ status }: { status: ConsultCaseDocument["status"] }) {
   const base = "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[13px] font-bold";
@@ -96,7 +96,7 @@ export function ScholarCounselingRenewalCasesTab() {
   const [typed, setTyped] = useState(stored?.filters.search ?? "");
   const [page, setPage] = useState(stored?.page ?? 1);
   const [terms, setTerms] = useState<CaseTermInfo[] | null>(null);
-  const [counts, setCounts] = useState<{ ready: number; work: number; sent: number } | null>(null);
+  const [counts, setCounts] = useState<{ ready: number; work: number; sent: number; renewed: number } | null>(null);
   const [rows, setRows] = useState<ConsultCase[] | null>(null);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -139,7 +139,7 @@ export function ScholarCounselingRenewalCasesTab() {
 
   const loadCounts = useCallback(async () => {
     const r = await fetchConsultCaseCounts({ schoolYear: query.schoolYear, term: query.term, search: query.search });
-    if (r.ok) setCounts({ ready: r.ready, work: r.work, sent: r.sent });
+    if (r.ok) setCounts({ ready: r.ready, work: r.work, sent: r.sent, renewed: r.renewed });
   }, [query.schoolYear, query.term, query.search]);
 
   /** The cases with documents WAITING FOR YOU open on their own (their documents are read now, for those cases only); the other cases open when you press "Show the documents". */
@@ -362,6 +362,7 @@ export function ScholarCounselingRenewalCasesTab() {
                 )}
                 {!c.canEndorse && c.stage === "needs_study_plan_consultation" && <p className="mt-2 text-[13.5px] text-slate-600">You can endorse the status after the consultation is attended. No document is needed before that.</p>}
                 {c.stage === "awaiting_documents" && <p className="mt-2 rounded-md border border-sky-300 bg-sky-50 px-2.5 py-2 text-sky-950"><strong>Approved by the evaluator: {c.endorsedStatus}.</strong> Waiting for the scholar's documents (the study plan and the clearance, and the letter from the dean when there is an INC). Approve each one when it arrives; the scholar is renewed when the last one is approved.</p>}
+                {c.stage === "renewed" && <p className="mt-2 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-2 text-emerald-950" data-testid="renewed-case-note"><strong>This scholar is already renewed.</strong> Opening a document for resubmission does not change the renewal. Approve or return the new file when it arrives.</p>}
                 {c.legacy && <p className="mt-2 text-[13.5px] text-amber-900">This case was already sent to the Division Head, so it follows the Division Head route.</p>}
               </article>
             );

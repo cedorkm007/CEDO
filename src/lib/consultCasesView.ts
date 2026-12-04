@@ -5,14 +5,15 @@
 // No React / Supabase, so tests can run it alone. The cases are chosen, counted and paged by the database.
 // ─────────────────────────────────────────────────────────────
 
-export type CaseGroup = "" | "ready" | "work" | "sent";
+export type CaseGroup = "" | "ready" | "work" | "sent" | "renewed";
 export const CASE_GROUPS: { key: CaseGroup; label: string; hint: string }[] = [
   { key: "", label: "All open cases", hint: "Cases that are ready to endorse come first, then the cases that still need documents or the consultation, then the ones waiting for the evaluator." },
   { key: "ready", label: "Ready to endorse", hint: "The consultation was attended and the three documents are approved. Choose the new scholarship status." },
-  { key: "work", label: "Documents and consultation", hint: "Approve or return the documents the scholars sent. A scholar books the consultation without waiting for them." },
+  { key: "work", label: "Documents and consultation", hint: "Approve or return the documents the scholars sent (also the new file of a renewed scholar whose document was opened for resubmission). A scholar books the consultation without waiting for them." },
   { key: "sent", label: "Endorsed — waiting for the evaluator", hint: "The Scholar Renewal evaluator approves the endorsement, then the scholar is renewed. The evaluator may send it back to you." },
+  { key: "renewed", label: "Renewed scholars", hint: "Scholars who are already renewed. Open the documents and press Allow resubmission to let a scholar send a new file; the renewal stays as it is. The case then shows under Documents and consultation until you approve the new file." },
 ];
-export const CASE_GROUP_LABEL: Record<string, string> = { ready: "Ready to endorse", work: "Documents and consultation", sent: "Endorsed — waiting for the evaluator" };
+export const CASE_GROUP_LABEL: Record<string, string> = { ready: "Ready to endorse", work: "Documents and consultation", sent: "Endorsed — waiting for the evaluator", renewed: "Renewed" };
 export const CASES_PAGE_SIZE = 25;
 
 /** A term in the selector is written "2026-2027|1st Semester"; "all" = every term; "" = the current term (the default). */
@@ -53,7 +54,7 @@ export function readRememberedCases(raw: string | null): RememberedCases | null 
       filters: {
         search: typeof f.search === "string" ? f.search.slice(0, 100) : "",
         term: typeof f.term === "string" && (f.term === ALL_TERMS || splitTermKey(f.term)) ? f.term : "",
-        group: f.group === "ready" || f.group === "work" || f.group === "sent" ? f.group : "",
+        group: f.group === "ready" || f.group === "work" || f.group === "sent" || f.group === "renewed" ? f.group : "",
       },
       page: Number.isFinite(v.page) && (v.page as number) >= 1 ? Math.floor(v.page as number) : 1,
     };
