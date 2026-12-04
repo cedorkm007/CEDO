@@ -49,12 +49,27 @@ export async function staffCode(client: SupabaseClient, code: string): Promise<s
   return error ? "That code is not right. Check your authenticator app and try again." : "";
 }
 
+/** Says WHY the server function could not be used, so the person (or whoever sets it up) is not left guessing. */
+export async function explainFunctionError(error: unknown): Promise<string> {
+  const res = (error as { context?: unknown }).context;
+  if (!(res instanceof Response)) {
+    // no answer at all: the browser could not reach the function (offline, blocked, or the function is not on that project)
+    return "Couldn't reach the administrator service (no answer came back). Check your internet connection. If it keeps happening, the bridging-admin function may not be set up on the Bridging project.";
+  }
+  const text = await res.text().catch(() => "");
+  let body: { error?: string; message?: string; code?: string | number } | null = null;
+  try { body = JSON.parse(text); } catch { /* not JSON */ }
+  if (body?.error) return body.error;                         // a message the function itself wrote
+  const detail = String(body?.message ?? body?.code ?? text ?? "").trim().slice(0, 160);
+  if (res.status === 404) return "The administrator service is not installed on the Bridging project (the function bridging-admin was not found). It needs to be deployed there.";
+  if (res.status === 401 || /invalid jwt/i.test(detail)) return "The administrator service refused the request (\"Invalid JWT\"). It was probably deployed without --no-verify-jwt: deploy bridging-admin again with that option.";
+  if (res.status >= 500) return `The administrator service failed to start or crashed (error ${res.status}${detail ? `: ${detail}` : ""}). Check its logs in the Bridging project under Edge Functions.`;
+  return `The administrator service answered with error ${res.status}${detail ? `: ${detail}` : ""}.`;
+}
+
 async function callAdminFunction<T>(body: Record<string, unknown>): Promise<Answer<T>> {
   const { data, error } = await db.functions.invoke("bridging-admin", { body });
-  if (error) {
-    const said = await (error as { context?: Response }).context?.json?.().catch(() => null) as { error?: string } | null;
-    return { ok: false, error: said?.error ?? "Couldn't reach the administrator service. Check that it has been set up, and try again." };
-  }
+  if (error) return { ok: false, error: await explainFunctionError(error) };
   const answer = data as { error?: string };
   return answer?.error ? { ok: false, error: answer.error } : { ok: true, data: data as T };
 }

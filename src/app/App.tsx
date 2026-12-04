@@ -3080,19 +3080,40 @@ export default function App() {
   // profile) on any staff_account_tags change is enough, and cheap —
   // this table changes rarely.
   const currentUserId = currentUser?.id;
-  useRealtimeRefresh("staff_account_tags", () => {
+  const refreshOwnTags = () => {
     if (!currentUserId) return;
     void (async () => {
-      const { data: tagRows } = await supabase.from("staff_account_tags").select("tag_key").eq("staff_id", currentUserId);
+      const { data: tagRows, error } = await supabase.from("staff_account_tags").select("tag_key").eq("staff_id", currentUserId);
+      if (error) return;   // keep the tools already showing rather than hiding them all on a failed read
       const tags = (tagRows ?? []).map(t => t.tag_key as string);
       setCurrentUser(prev => {
         if (!prev) return prev;
+        if ([...prev.tags].sort().join("|") === [...tags].sort().join("|")) return prev;   // nothing changed: no re-render
         const next = { ...prev, tags };
         try { localStorage.setItem("litm_current_user", JSON.stringify(next)); } catch { /* ignore */ }
         return next;
       });
     })();
-  }, Boolean(currentUserId));
+  };
+  const refreshOwnTagsRef = useRef(refreshOwnTags);
+  refreshOwnTagsRef.current = refreshOwnTags;
+  // Saving tags in Staff Accounts deletes the old rows and then inserts the new ones, so the live push brings several events in a row:
+  // "throttleMs" makes sure the read also runs once more after the last of them, when the full set is in place.
+  useRealtimeRefresh("staff_account_tags", () => refreshOwnTagsRef.current(), Boolean(currentUserId), { throttleMs: 1200 });
+  // The live push can be missed (a sleeping laptop, a dropped connection, a table not in the push list). A new tag must still show up
+  // without a reload, so the tags are also read again when the person comes back to the page and, quietly, once a minute while it is open.
+  useEffect(() => {
+    if (!currentUserId) return;
+    const again = () => { if (document.visibilityState === "visible") refreshOwnTagsRef.current(); };
+    document.addEventListener("visibilitychange", again);
+    window.addEventListener("focus", again);
+    const timer = window.setInterval(again, 60_000);
+    return () => {
+      document.removeEventListener("visibilitychange", again);
+      window.removeEventListener("focus", again);
+      window.clearInterval(timer);
+    };
+  }, [currentUserId]);
 
   // Same idea as the staff_account_tags subscription above, for the
   // "Scanning Tools" tab: being added/removed as a monitor should show/hide
