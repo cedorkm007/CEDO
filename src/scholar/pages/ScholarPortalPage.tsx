@@ -18,6 +18,7 @@ import { ProfilePanel } from "../components/dashboard/ProfilePanel";
 import { SubjectsGradesPanel } from "../components/dashboard/SubjectsGradesPanel";
 import { FormsAndServicesPanel } from "../components/dashboard/FormsAndServicesPanel";
 import { QuestsPanel } from "../components/dashboard/QuestsPanel";
+import { ChatLauncher } from "../chat/ChatPanel";
 import { SDPPanel } from "../components/dashboard/SDPPanel";
 import { fetchScholarSDPCategoryStatus, type SDPCategoryStatus } from "../sdpApi";
 import { fetchOwnPositionLabels } from "../formationApi";
@@ -91,6 +92,29 @@ function ScholarPortalPageInner({ onSignOut }: ScholarPortalPageProps) {
   const passwordGate = usePasswordChangeRequired(profile?.id);
 
   function goToForms() { setPanel("services"); }
+
+  /** A button in the chat opens a page of the portal. The Forms and Services pages are chosen through the address, the same way the Renewal banner does it. */
+  function goFromChat(page: string) {
+    const toServices = (tab: "forms" | "services", service?: string) => {
+      const url = new URL(window.location.href);
+      url.searchParams.set("formsTab", tab);
+      if (service) url.searchParams.set("service", service); else url.searchParams.delete("service");
+      window.history.pushState(window.history.state, "", url.toString());
+      window.dispatchEvent(new PopStateEvent("popstate"));     // the tab that is already open reads the new address
+      setPanel("services");
+    };
+    switch (page) {
+      case "home": setPanel(null); break;
+      case "profile": setPanel("profile"); break;
+      case "grades": setPanel("subjects-grades"); break;
+      case "sdp": setPanel("sdp"); break;
+      case "quests": setPanel("quests"); break;
+      case "calendar": setPanel("calendar"); break;
+      case "forms": toServices("forms"); break;
+      case "renewal": toServices("services", "renewal"); break;
+      case "consultation": toServices("services", "consultation"); break;
+    }
+  }
 
   useEffect(() => {
     (async () => {
@@ -303,6 +327,7 @@ function ScholarPortalPageInner({ onSignOut }: ScholarPortalPageProps) {
         />
       )}
       <BottomNav active={panel} onSelect={setPanel} />
+      <ChatLauncher scholarIdNumber={profile.scholarIdNumber} onNavigate={goFromChat} />
       <NewlyUnlockedModal notifications={newlyUnlocked} onGoToForms={goToForms} onClose={dismissNewlyUnlocked} />
       {openSurvey && (
         <SurveyResponseModal
