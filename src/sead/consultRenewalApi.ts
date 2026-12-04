@@ -25,7 +25,7 @@ export const ENDORSE_STATUS_INFO: Record<EndorseStatus, { effect: string; needsR
 export interface ConsultCaseDocument { id: string; kind: DocKind; fileName: string; status: "submitted" | "accepted" | "returned"; comment: string | null; uploadedAt: string; storagePath: string }
 /** A case as the list shows it: a SUMMARY (the documents are read when the case is opened: see ConsultCaseDocs). */
 export interface ConsultCase {
-  recordId: string; scholarIdNumber: string; name: string; school: string; program: string; yearLevel: string; scholarStatus: string; schoolYear: string; term: string; termLabel: string; stage: string; group: "ready" | "work" | "sent";
+  recordId: string; scholarIdNumber: string; name: string; school: string; program: string; yearLevel: string; scholarStatus: string; schoolYear: string; term: string; termLabel: string; stage: string; group: "ready" | "work" | "sent" | "renewed";
   ruleCode: string | null; ruleText: string | null; failedSubjects: { code: string; subject: string; grade: string; outcome?: string }[]; incSubjects: { code: string; subject: string; grade: string }[];
   consultationDoneAt: string | null; nextConsultation: { startsAt: string; staff: string } | null;
   docsSubmitted: number; docsAccepted: number; docsReturned: number; requiredCount: number;
@@ -100,11 +100,11 @@ export async function fetchConsultCaseTerms(): Promise<{ ok: true; terms: { scho
   return { ok: true, terms: ((data ?? []) as Row[]).map(r => ({ schoolYear: str(r.school_year), term: str(r.term), label: str(r.label), openCount: Number(r.open_count ?? 0), isCurrent: !!r.is_current })) };
 }
 /** How many cases are in each group (the numbers on the group buttons). */
-export async function fetchConsultCaseCounts(q: Omit<CasesQuery, "group">): Promise<{ ok: true; ready: number; work: number; sent: number } | CasesFailed> {
+export async function fetchConsultCaseCounts(q: Omit<CasesQuery, "group">): Promise<{ ok: true; ready: number; work: number; sent: number; renewed: number } | CasesFailed> {
   const { data, error } = await supabase.rpc("renewal_consult_case_counts", { p_school_year: q.schoolYear, p_term: q.term, p_search: q.search.trim() });
   if (error) return { ok: false, error: error.message, missing: isMissingFn(error) };
   const r = ((data ?? []) as Row[])[0] ?? {};
-  return { ok: true, ready: Number(r.ready_count ?? 0), work: Number(r.work_count ?? 0), sent: Number(r.sent_count ?? 0) };
+  return { ok: true, ready: Number(r.ready_count ?? 0), work: Number(r.work_count ?? 0), sent: Number(r.sent_count ?? 0), renewed: Number(r.renewed_count ?? 0) };
 }
 
 /** The consultation staff endorse the new scholarship status (only after the consultation was attended AND the three documents are approved). */
