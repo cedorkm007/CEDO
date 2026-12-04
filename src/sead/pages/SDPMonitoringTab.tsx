@@ -33,6 +33,7 @@ import { MonitorsSection } from "../components/MonitorsSection";
 import { BarangayClusterPicker } from "../components/BarangayClusterPicker";
 import { SubCategorySelect } from "../components/SubCategorySelect";
 import { ProgressMonitoringSection } from "../components/ProgressMonitoringSection";
+import { RequiredCreditsSection } from "../components/RequiredCreditsSection";
 import { ProgressAttachSection } from "../components/ProgressAttachSection";
 import { fetchProgressEnabled, enableProgress, disableProgress, fetchHasQrAttendance } from "../progressMonitorApi";
 
@@ -1661,7 +1662,7 @@ function ChecklistSection() {
  * where that gets tracked.
  */
 export function SDPMonitoringTab() {
-  const [section, setSection] = useUrlState<"activities" | "checklist" | "progress">("sdpView", "activities", ["activities", "checklist", "progress"]);
+  const [section, setSection] = useUrlState<"activities" | "checklist" | "required" | "progress">("sdpView", "activities", ["activities", "checklist", "required", "progress"]);
 
   return (
     <div>
@@ -1671,6 +1672,7 @@ export function SDPMonitoringTab() {
         {([
           { key: "activities" as const, label: "SDP Activities" },
           { key: "checklist" as const, label: "SDP Checklist" },
+          { key: "required" as const, label: "Required Credits" },
           { key: "progress" as const, label: "Progress Monitoring" },
         ]).map(t => (
           <button key={t.key} onClick={() => setSection(t.key)}
@@ -1684,6 +1686,7 @@ export function SDPMonitoringTab() {
 
       {section === "activities" && <ActivitiesSection />}
       {section === "checklist" && <ChecklistSection />}
+      {section === "required" && <RequiredCreditsSection />}
       {section === "progress" && <ProgressMonitoringSection />}
     </div>
   );

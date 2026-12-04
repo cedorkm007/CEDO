@@ -6,7 +6,7 @@ import { SectionCard } from "./SectionCard";
 import { EMPTY_SDP_FILTERS, SDP_NO_CATEGORY, SDP_STATUS_OPTIONS, activityMatches, sdpFiltersActive, type SdpActivityFilters, type SdpStatusFilter } from "@/lib/sdpActivityFilter";
 import {
   fetchScholarSDPCreditHistory, type SDPCreditEntry,
-  fetchApprovedSDPActivities, fetchAttendedSDPActivityIds, fetchProgressActivityIds, fetchMyProgressSubmissions, getProgressPictureUrl, type ProgressSubmission, fetchScholarSDPOwed, fetchScholarSDPProgress, fetchScholarSDPRequirements, fetchScholarSDPView, type SDPOwedRow, SDP_CATEGORIES, subCategoryLabel, daySubName, manilaDay, scheduleDays,
+  fetchApprovedSDPActivities, fetchAttendedSDPActivityIds, fetchProgressActivityIds, fetchMyProgressSubmissions, getProgressPictureUrl, type ProgressSubmission, fetchScholarSDPOwed, fetchScholarSDPProgress, fetchScholarSDPRequirements, fetchScholarSDPRequirementChanges, fetchScholarSDPView, type SDPOwedRow, type SDPRequirementChange, SDP_CATEGORIES, subCategoryLabel, daySubName, manilaDay, scheduleDays,
   type SDPActivity, type SDPCreditCounts,
 } from "../../sdpApi";
 import { pubmatUrl } from "@/sead/pubmatApi";
@@ -276,7 +276,7 @@ function CreditProgress({ credits, required }: { credits: SDPCreditCounts; requi
             </div>
             <div className="flex items-center gap-1 sm:gap-2">
               <div className="flex-1 h-1 sm:h-1.5 rounded-full bg-white overflow-hidden">
-                <div className={`h-full rounded-full ${complete ? "bg-green-500" : "bg-[#0088cc]"}`} style={{ width: `${Math.min(100, (count / need) * 100)}%` }} />
+                <div className={`h-full rounded-full ${complete ? "bg-green-500" : "bg-[#0088cc]"}`} style={{ width: `${need > 0 ? Math.min(100, (count / need) * 100) : 100}%` }} />
               </div>
               <span className="text-[8.5px] sm:text-[10.5px] font-bold text-slate-500 shrink-0">{count}/{need}</span>
             </div>
@@ -318,6 +318,8 @@ export function SDPPanel({ scholarIdNumber }: SDPPanelProps) {
   const [required, setRequired] = useState<SDPCreditCounts>({ community_service: CREDITS_REQUIRED, community_volunteerism: CREDITS_REQUIRED, formation_program: CREDITS_REQUIRED });
   // credits added to the requirement of the semesters AFTER the current one (an approved SDP reconsideration), shown as soon as it is approved
   const [coming, setComing] = useState<SDPOwedRow[]>([]);
+  const [owedNow, setOwedNow] = useState(false);      // part of this semester's requirement is credit added after an approved SDP reconsideration
+  const [changes, setChanges] = useState<SDPRequirementChange[]>([]);      // what CEDO set for this semester (SDP Monitoring > Required Credits)
   // set once the scholar is renewed: the boxes then show the NEXT semester (3 credits per category used, the rest carried on)
   const [nextSemester, setNextSemester] = useState<{ schoolYear: string; semester: string } | null>(null);
 
@@ -329,9 +331,11 @@ export function SDPPanel({ scholarIdNumber }: SDPPanelProps) {
       sdpListMemory = { scholar: scholarIdNumber, activities: a, attended };
       setLoading(false);
     });
-    const creditsPart = Promise.all([fetchScholarSDPProgress(), fetchScholarSDPRequirements(), fetchScholarSDPOwed(), fetchScholarSDPView()]).then(([progress, req, owed, view]) => {
+    const creditsPart = Promise.all([fetchScholarSDPProgress(), fetchScholarSDPRequirements(), fetchScholarSDPOwed(), fetchScholarSDPView(), fetchScholarSDPRequirementChanges()]).then(([progress, req, owed, view, changed]) => {
       setNextSemester(view?.shifted ? { schoolYear: view.schoolYear, semester: view.semester } : null);
       setComing(owed.filter(o => !o.isCurrent));
+      setOwedNow(owed.some(o => o.isCurrent));
+      setChanges(changed);
       setCredits(progress.credits);
       setRequired(req);
       setCreditsLoading(false);
@@ -363,8 +367,15 @@ export function SDPPanel({ scholarIdNumber }: SDPPanelProps) {
         </p>
       )}
       {creditsLoading ? <div className="mb-5 grid grid-cols-3 gap-2" aria-hidden="true">{[0, 1, 2].map(i => <div key={i} className="h-12 animate-pulse rounded-lg bg-slate-100" />)}</div> : <CreditProgress credits={credits} required={required} />}
-      {!creditsLoading && SDP_CATEGORIES.some(c => (required[c.key] ?? CREDITS_REQUIRED) > CREDITS_REQUIRED) && (
+      {!creditsLoading && owedNow && SDP_CATEGORIES.some(c => (required[c.key] ?? CREDITS_REQUIRED) > CREDITS_REQUIRED) && (
         <p className="-mt-3 mb-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-950">Part of this semester's requirement is credit that was lacking last semester and was added after your SDP reconsideration was approved.</p>
+      )}
+
+      {!creditsLoading && changes.length > 0 && (
+        <p className="-mt-3 mb-4 rounded-lg border border-[#0077b6]/40 bg-[#eef6fc] px-3 py-2 text-[13px] text-[#062444]" role="status" data-testid="sdp-requirement-changed">
+          <strong>CEDO changed the credits you need this semester:</strong> {changes.map(c => `${SDP_CATEGORIES.find(x => x.key === c.category)?.label ?? c.category} ${c.required}`).join(", ")}.
+          {(() => { const why = Array.from(new Set(changes.map(c => c.reason).filter(Boolean))); return why.length > 0 ? ` Reason: ${why.join(" ")}` : ""; })()}
+        </p>
       )}
 
       {!creditsLoading && coming.length > 0 && <ComingRequirement rows={coming} />}

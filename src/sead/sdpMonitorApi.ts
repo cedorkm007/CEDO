@@ -838,3 +838,92 @@ export async function fetchSdpOwed(schoolYear: string, semester: string, ids: st
   }
   return out;
 }
+
+// ─────────────────────────────────────────────────────────────
+// Required credits tab (supabase_migration_sdp_required_credits.sql): change how many SDP credits scholars need in a semester.
+// ─────────────────────────────────────────────────────────────
+export interface RequiredCreditsFilter { search: string; yearLevel: string; school: string; course: string; onlyChanged: boolean }
+export const EMPTY_REQUIRED_FILTER: RequiredCreditsFilter = { search: "", yearLevel: "", school: "", course: "", onlyChanged: false };
+export const requiredFilterActive = (f: RequiredCreditsFilter): boolean => f.search.trim() !== "" || f.yearLevel !== "" || f.school !== "" || f.course !== "" || f.onlyChanged;
+
+export interface RequiredCreditsRow {
+  scholarIdNumber: string; name: string; yearLevel: string; school: string; course: string;
+  /** The number needed now in each category (3, or what CEDO set, plus credits added after an approved reconsideration). */
+  required: Record<SDPCategory, number>;
+  /** What CEDO set for the semester (null = the standard 3). */
+  set: Record<SDPCategory, number | null>;
+  /** Credits added after an approved SDP reconsideration. */
+  added: Record<SDPCategory, number>;
+  reason: string;
+}
+export interface RequiredCreditsOptions { yearLevels: string[]; schools: string[]; courses: string[] }
+export interface RequiredCreditsChange { changedAt: string; schoolYear: string; semester: string; category: string; oldRequired: number; newRequired: number; action: "set" | "reset"; reason: string; changedBy: string }
+export interface RequiredCreditsBatch { batchId: string; changedAt: string; changedBy: string; schoolYear: string; semester: string; reason: string; scholars: number; summary: string }
+
+const NEEDS_UPDATE = "This needs the latest database update (Required credits). Please ask the IT admin to run supabase_migration_sdp_required_credits.sql.";
+const filterArgs = (f: RequiredCreditsFilter) => ({ p_search: f.search.trim(), p_year_level: f.yearLevel || null, p_school: f.school || null, p_course: f.course || null, p_only_changed: f.onlyChanged });
+
+export async function fetchRequiredCreditsOptions(): Promise<{ ok: true; options: RequiredCreditsOptions } | { ok: false; error: string; missing: boolean }> {
+  const { data, error } = await supabase.rpc("sdp_required_options");
+  if (error) return { ok: false, error: isMissingFunction(error) ? NEEDS_UPDATE : error.message, missing: isMissingFunction(error) };
+  const o = (data ?? {}) as { year_levels?: string[]; schools?: string[]; courses?: string[] };
+  return { ok: true, options: { yearLevels: o.year_levels ?? [], schools: o.schools ?? [], courses: o.courses ?? [] } };
+}
+
+export async function fetchRequiredCreditsPage(q: { schoolYear: string; semester: string; filter: RequiredCreditsFilter; page: number; pageSize: number }): Promise<{ ok: true; rows: RequiredCreditsRow[]; total: number } | { ok: false; error: string; missing: boolean }> {
+  const { data, error } = await supabase.rpc("sdp_required_page", { p_school_year: q.schoolYear, p_semester: q.semester, ...filterArgs(q.filter), p_page: q.page, p_page_size: q.pageSize });
+  if (error) return { ok: false, error: isMissingFunction(error) ? NEEDS_UPDATE : error.message, missing: isMissingFunction(error) };
+  const list = (Array.isArray(data) ? data : []) as Record<string, unknown>[];
+  const n = (v: unknown): number | null => (v == null ? null : Number(v));
+  const rows: RequiredCreditsRow[] = list.map(r => ({
+    scholarIdNumber: String(r.scholar_id_number), name: String(r.name ?? ""), yearLevel: String(r.year_level ?? "").trim(), school: String(r.school ?? "").trim(), course: String(r.course ?? "").trim(),
+    required: { community_service: Number(r.required_cs), community_volunteerism: Number(r.required_cv), formation_program: Number(r.required_fp) },
+    set: { community_service: n(r.set_cs), community_volunteerism: n(r.set_cv), formation_program: n(r.set_fp) },
+    added: { community_service: Number(r.added_cs) || 0, community_volunteerism: Number(r.added_cv) || 0, formation_program: Number(r.added_fp) || 0 },
+    reason: String(r.reason ?? ""),
+  }));
+  return { ok: true, rows, total: list.length > 0 ? Number(list[0].total_count) : 0 };
+}
+
+/** Every scholar number of a group (for applying one change to the whole group). */
+export async function fetchRequiredCreditsIds(schoolYear: string, semester: string, filter: RequiredCreditsFilter): Promise<{ ok: true; ids: string[] } | { ok: false; error: string }> {
+  const { data, error } = await supabase.rpc("sdp_required_ids", { p_school_year: schoolYear, p_semester: semester, ...filterArgs(filter) });
+  if (error) return { ok: false, error: isMissingFunction(error) ? NEEDS_UPDATE : error.message };
+  return { ok: true, ids: Array.isArray(data) ? (data as string[]) : [] };
+}
+
+export interface RequiredCreditsChangeInput { schoolYear: string; semester: string; communityService: number | null; communityVolunteerism: number | null; formationProgram: number | null; reset: boolean; reason: string }
+const APPLY_CHUNK = 250;
+/** Applies one change to many scholars, a few hundred at a time (so a change for everyone does not run into the database's time limit). */
+export async function applyRequiredCredits(ids: string[], change: RequiredCreditsChangeInput, onProgress?: (done: number, total: number) => void): Promise<{ ok: true; scholarsChanged: number } | { ok: false; error: string; done: number }> {
+  const batch = crypto.randomUUID();
+  let changed = 0;
+  for (let i = 0; i < ids.length; i += APPLY_CHUNK) {
+    const { data, error } = await supabase.rpc("sdp_required_apply", {
+      p_school_year: change.schoolYear, p_semester: change.semester, p_ids: ids.slice(i, i + APPLY_CHUNK),
+      p_cs: change.communityService, p_cv: change.communityVolunteerism, p_fp: change.formationProgram, p_reset: change.reset, p_reason: change.reason, p_batch: batch,
+    });
+    if (error) return { ok: false, error: isMissingFunction(error) ? NEEDS_UPDATE : error.message, done: i };
+    changed += Number((data as { scholars_changed?: number } | null)?.scholars_changed ?? 0);
+    onProgress?.(Math.min(i + APPLY_CHUNK, ids.length), ids.length);
+  }
+  return { ok: true, scholarsChanged: changed };
+}
+
+export async function fetchRequiredCreditsHistory(scholarIdNumber: string): Promise<{ ok: true; rows: RequiredCreditsChange[] } | { ok: false; error: string }> {
+  const { data, error } = await supabase.rpc("sdp_required_history", { p_scholar_id_number: scholarIdNumber });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, rows: ((data ?? []) as Record<string, unknown>[]).map(r => ({
+    changedAt: String(r.changed_at), schoolYear: String(r.school_year), semester: String(r.semester), category: String(r.category), oldRequired: Number(r.old_required), newRequired: Number(r.new_required),
+    action: r.action === "reset" ? "reset" : "set", reason: String(r.reason ?? ""), changedBy: String(r.changed_by_label ?? ""),
+  })) };
+}
+
+export async function fetchRequiredCreditsBatches(): Promise<RequiredCreditsBatch[]> {
+  const { data, error } = await supabase.rpc("sdp_required_batches", { p_limit: 30 });
+  if (error || !Array.isArray(data)) return [];
+  return (data as Record<string, unknown>[]).map(r => ({
+    batchId: String(r.batch_id), changedAt: String(r.changed_at), changedBy: String(r.changed_by_label ?? ""), schoolYear: String(r.school_year), semester: String(r.semester),
+    reason: String(r.reason ?? ""), scholars: Number(r.scholars) || 0, summary: String(r.summary ?? ""),
+  }));
+}
