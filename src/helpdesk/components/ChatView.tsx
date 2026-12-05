@@ -46,7 +46,7 @@ function TransferBox({ chatId, onDone, onClose }: { chatId: string; onDone: () =
   );
 }
 
-export function ChatView({ id, onBack, onChanged }: { id: string; onBack: () => void; onChanged: () => void }) {
+export function ChatView({ id, onBack, onChanged, full = true }: { id: string; onBack: () => void; onChanged: () => void; full?: boolean }) {
   const [data, setData] = useState<api.OpenChat | null>(null);
   const [error, setError] = useState("");
   const [text, setText] = useState("");
@@ -63,7 +63,8 @@ export function ChatView({ id, onBack, onChanged }: { id: string; onBack: () => 
     if (r.ok === false) { setError(r.error); return; }
     setError(""); setData(r.data);
   }, [id]);
-  const loadQuick = useCallback(async () => { const r = await api.quickList(); if (r.ok) setQuick(r.data); }, []);
+  // Quick replies are for Helpdesk staff only; the database refuses them for consultation staff, so they are not asked for.
+  const loadQuick = useCallback(async () => { if (!full) return; const r = await api.quickList(); if (r.ok) setQuick(r.data); }, [full]);
 
   useEffect(() => { setData(null); setText(""); setNote(""); setProblem(""); last.current = 0; void load(); void loadQuick(); }, [id, load, loadQuick]);
   useEffect(() => {
@@ -151,11 +152,11 @@ export function ChatView({ id, onBack, onChanged }: { id: string; onBack: () => 
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2">
-              <select aria-label="Quick replies" className="rounded-lg border border-border bg-white px-2 py-1.5 text-[12.5px]" value="" onChange={e => { const q = quick.find(x => x.id === e.target.value); if (q) setText(fillQuickReply(q.body, s.name)); }}>
+              {full && <select aria-label="Quick replies" className="rounded-lg border border-border bg-white px-2 py-1.5 text-[12.5px]" value="" onChange={e => { const q = quick.find(x => x.id === e.target.value); if (q) setText(fillQuickReply(q.body, s.name)); }}>
                 <option value="">Insert a quick reply…</option>
                 {quick.map(q => <option key={q.id} value={q.id}>{q.title}{q.shared ? " (shared)" : ""}</option>)}
-              </select>
-              <button type="button" onClick={() => setBox("quick")} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#0088cc] hover:underline"><ListPlus size={13} /> Manage</button>
+              </select>}
+              {full && <button type="button" onClick={() => setBox("quick")} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#0088cc] hover:underline"><ListPlus size={13} /> Manage</button>}
               {!data.office.open && <span className="text-[11.5px] text-muted-foreground">The office is closed now; the scholar was told staff are back {data.office.next_open}.</span>}
             </div>
             <textarea aria-label="Your answer" className={`${inputClass} resize-y`} rows={3} maxLength={2000} placeholder="Write your answer to the scholar…" value={text} onChange={e => setText(e.target.value)}

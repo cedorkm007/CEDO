@@ -53,6 +53,7 @@ await test("the screen has its tabs, an urgent warning, search and an answer box
   assert.deepEqual(L.TAB_ORDER, ["new", "mine", "waiting", "resolved", "all"]);
   assert.equal(L.TAB_LABEL.mine, "Assigned to me");
   for (const k of ["Search chats", "Urgent only", "urgent chat", "role=\"tablist\""]) assert.ok(page.includes(k), k);
+  assert.ok(view.includes("if (!full) return;") && view.includes("{full && <select") && page.includes("full={full}"), "consultation staff are not offered quick replies, and the screen does not ask the database for them");
   for (const k of ["Your answer", "Write a note", "Hand over", "Resolve", "Re-open", "Take this chat", "Internal notes (only staff see these)"]) assert.ok(view.includes(k), k);
 });
 

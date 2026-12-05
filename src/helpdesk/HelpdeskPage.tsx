@@ -98,7 +98,7 @@ export function HelpdeskPage() {
         </div>
         <div className={selected ? "" : "hidden lg:block"}>
           {selected
-            ? <ChatView key={selected} id={selected} onBack={() => setSelected(null)} onChanged={() => void loadList()} />
+            ? <ChatView key={selected} id={selected} full={full} onBack={() => setSelected(null)} onChanged={() => void loadList()} />
             : <p className="rounded-xl border border-dashed border-border px-4 py-16 text-center text-[13px] text-muted-foreground">Choose a chat on the left to read it.</p>}
         </div>
       </div>
