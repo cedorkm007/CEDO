@@ -5,7 +5,7 @@ import { STAFF_TOOL_TAGS } from "@/app/staffToolTags";
 import { usePaginatedList, ListSearchBox, ListPagination } from "@/app/components/PaginatedList";
 import { TemporaryPasswordNotice, type TemporaryCredential } from "@/app/components/TemporaryPasswordNotice";
 import {
-  createStaffAccount, fetchStaffList, deleteStaffAccount, resetStaffPassword, fetchAllStaffTags, setStaffTags,
+  createStaffAccount, fetchStaffList, deleteStaffAccount, resetStaffPassword, fetchAllStaffTags, setStaffTags, notifyTagsAdded,
   changeStaffDivision, fetchDivisionChangeLog,
   type NewStaffInput, type StaffListItem, type DivisionChangeEntry,
 } from "./itAdminApi";
@@ -65,10 +65,13 @@ export function StaffAccountsPage() {
 
   async function saveTagDraft(staffId: string) {
     setTagBusy(true);
+    const before = staffTags[staffId] ?? [];
     const result = await setStaffTags(staffId, tagDraft);
     setTagBusy(false);
     if (!result.ok) { setToast(result.error || "Failed to update tags."); setTimeout(() => setToast(null), 4000); return; }
     setStaffTagsState(m => ({ ...m, [staffId]: tagDraft }));
+    // The person's menu updates by itself; this notice (and its arrival) makes it happen at once and tells them why a new item appeared.
+    void notifyTagsAdded(staffId, tagDraft.filter(k => !before.includes(k)));
     setEditingTagsId(null);
   }
 
