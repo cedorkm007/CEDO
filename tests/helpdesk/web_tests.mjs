@@ -44,7 +44,7 @@ await test("the page, the sidebar item, the staff bell and the page address all 
   assert.ok(app.includes('| "storage" | "helpdesk" | "faq_review" | "tag_added";') && app.includes('onOpenPage("scholarHelpdesk")') && app.includes('n.type === "helpdesk"'));
 });
 await test("every call goes to a hd_* function of the database (which checks the tag again); no direct table access", () => {
-  const calls = [...api.matchAll(/rpc(?:<[^>]*>)?\("(hd_[a-z_]+)"/g)].map(m => m[1]);
+  const calls = [...api.matchAll(/rpc(?:<[^>]*>)?\("(hd_[a-z_]+)"/g)].map(m => m[1]).filter(c => !/^hd_(group|scholar_find|individual)/.test(c));   // the staff-started chats have their own test (tests/helpdesk-group-chats)
   assert.equal(new Set(calls).size, 16, calls.join());
   assert.ok(!/\.from\(/.test(api) && !/\.from\(/.test(page) && !/\.from\(/.test(view));
   assert.ok(!view.includes("dangerouslySetInnerHTML") && !page.includes("dangerouslySetInnerHTML"));

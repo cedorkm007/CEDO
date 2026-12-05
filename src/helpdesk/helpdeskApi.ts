@@ -60,3 +60,30 @@ export const report = (from: string, to: string) => rpc<HdReport>("hd_report", {
 export const reportStaff = (from: string, to: string) => rpc<{ from: string; to: string; people: StaffReportRow[] }>("hd_report_staff", { p_from: from, p_to: to });
 /** Sends a question and an answer to the FAQ Manager as a draft request. The answer comes back as it was saved (names, e-mail addresses and long numbers taken out). */
 export const draftFaq = (id: string, question: string, answer: string) => rpc<{ id: string; question: string; answer: string }>("hd_draft_faq", { p_conversation: id, p_question: question, p_answer: answer });
+
+// ── Chats started by staff: individual and group (supabase_migration_helpdesk_group_chats.sql) ──
+export interface GroupRow {
+  id: string; kind: "group" | "individual"; state: "open" | "closed"; created_at: string; updated_at: string; title: string; created_by_name: string;
+  members: number; messages: number; replies: number; last_sender: "staff" | "scholar" | null; last_body: string;
+}
+export interface GroupMessage { id: string; seq: number; sender: "staff" | "scholar" | "system"; created_at: string; body: string; hidden: boolean; name: string; scholar_id_number: string }
+export interface GroupMember { scholar_id_number: string; name: string; active: boolean; removed_by_staff: boolean }
+export interface OpenGroup {
+  group: { id: string; kind: "group" | "individual"; state: "open" | "closed"; title: string; created_at: string; created_by_name: string; filter_text: string };
+  members: GroupMember[]; messages: GroupMessage[];
+}
+export interface GroupPreview { count: number; sample: string[]; max: number; groups_left_today: number }
+export interface ScholarHit { scholar_id_number: string; name: string; school: string; year_level: string; status: string }
+
+export const groupPreview = (filter: Record<string, unknown>) => rpc<GroupPreview>("hd_group_preview", { p_filter: filter });
+export const scholarFind = (q: string) => rpc<ScholarHit[]>("hd_scholar_find", { p_q: q });
+export const groupCreate = (title: string, filter: Record<string, unknown>, filterText: string, text: string) =>
+  rpc<string>("hd_group_create", { p_title: title, p_filter: filter, p_filter_text: filterText, p_text: text });
+export const individualCreate = (scholar: string, text: string) => rpc<string>("hd_individual_create", { p_scholar: scholar, p_text: text });
+export const groups = (state: "open" | "closed") => rpc<GroupRow[]>("hd_groups", { p_state: state });
+export const groupOpen = (id: string) => rpc<OpenGroup>("hd_group_open", { p_group: id });
+export const groupPoll = (id: string, after: number) => rpc<{ state: "open" | "closed"; messages: GroupMessage[] }>("hd_group_poll", { p_group: id, p_after: after });
+export const groupSay = (id: string, text: string) => rpc<null>("hd_group_say", { p_group: id, p_text: text });
+export const groupHide = (messageId: string, hide: boolean) => rpc<null>("hd_group_hide", { p_message: messageId, p_hide: hide });
+export const groupRemoveMember = (id: string, scholar: string) => rpc<null>("hd_group_remove_member", { p_group: id, p_scholar: scholar });
+export const groupClose = (id: string, closed: boolean) => rpc<null>("hd_group_close", { p_group: id, p_closed: closed });

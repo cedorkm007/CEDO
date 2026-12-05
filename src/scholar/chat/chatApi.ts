@@ -57,3 +57,16 @@ export const chatStatusView = (conversation: string | null, kind: StatusKind) =>
 export const chatHandover = (conversation: string | null, category: string, description: string) => rpc<ChatReply>("chat_handover", { p_conversation: conversation, p_category: category, p_description: description });
 
 export type StatusKind = "renewal" | "sdp" | "grades" | "consultation";
+
+// ── Chats that staff started: one scholar or a group (supabase_migration_helpdesk_group_chats.sql) ──
+export interface GroupItem { id: string; kind: "group" | "individual"; state: "open" | "closed"; updated_at: string; title: string; members: number; unread: boolean; preview: string }
+export interface GroupMessage { id: string; seq: number; sender: "staff" | "scholar" | "system"; created_at: string; hidden: boolean; body: string; mine: boolean; name: string }
+export interface GroupOpen { group: { id: string; kind: "group" | "individual"; state: "open" | "closed"; title: string; members: number }; messages: GroupMessage[] }
+export interface GroupPoll { state: "open" | "closed"; messages: GroupMessage[]; members: number }
+export interface GroupUnread { count: number; group_id: string | null }
+export const chatGroups = () => rpc<GroupItem[]>("chat_groups");
+export const chatGroupUnread = () => rpc<GroupUnread>("chat_group_unread");
+export const chatGroupOpen = (group: string) => rpc<GroupOpen>("chat_group_open", { p_group: group });
+export const chatGroupPoll = (group: string, afterSeq: number) => rpc<GroupPoll>("chat_group_poll", { p_group: group, p_after: afterSeq });
+export const chatGroupSend = (group: string, text: string) => rpc<{ messages: GroupMessage[] }>("chat_group_send", { p_group: group, p_text: text });
+export const chatGroupLeave = (group: string) => rpc<null>("chat_group_leave", { p_group: group });
