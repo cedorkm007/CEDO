@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { tagsAddedNotice } from "@/app/staffToolTags";
 
 export interface NewStaffInput {
   lastName: string; firstName: string; middleName: string; suffix: string; nickname: string;
@@ -115,4 +116,19 @@ export async function resetStaffPassword(id: string): Promise<{ ok: boolean; err
   if (error) return { ok: false, error: await functionErrorText(error) };
   if (data?.error) return { ok: false, error: data.error };
   return { ok: true, name: data?.name, temporaryPassword: data?.temporaryPassword ?? data?.newPassword, warning: data?.warning };
+}
+
+/**
+ * Tells a staff member, in their bell, that tool tags were added to their account. Best effort: the tags are already saved, so a failure here is ignored.
+ * The portal also treats the arrival of this notice as a signal to read the person's tags again at once (App.tsx, "tag_added").
+ */
+export async function notifyTagsAdded(staffId: string, addedKeys: string[]): Promise<void> {
+  const notice = tagsAddedNotice(addedKeys);
+  if (!notice) return;
+  try {
+    await supabase.from("notifications").insert({
+      id: crypto.randomUUID(), type: "tag_added", user_id: staffId, user_name: "",
+      title: notice.title, message: notice.message, timestamp: new Date().toISOString(), read: false, reference_id: "",
+    });
+  } catch { /* the tags are saved; the notice is only a convenience */ }
 }

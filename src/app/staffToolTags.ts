@@ -124,3 +124,13 @@ export const STAFF_TOOL_TAGS: StaffToolTag[] = [
     description: "Opens renewal windows, reviews renewal applications, accepts or declines late ones, confirms every renewal, and decides INC cases after the deadline.",
   },
 ];
+
+/** The words of the bell notice a staff member gets when IT adds tool tags to their account (see Staff Accounts). Null when none of the keys is a known tool. */
+export function tagsAddedNotice(addedKeys: string[]): { title: string; message: string } | null {
+  const labels = addedKeys.map(k => STAFF_TOOL_TAGS.find(t => t.key === k)?.label).filter((l): l is string => !!l);
+  if (labels.length === 0) return null;
+  return {
+    title: labels.length === 1 ? `You can now use ${labels[0]}` : "You have new tools",
+    message: `IT added ${labels.join(", ")} to your account. ${labels.length === 1 ? "It is" : "They are"} now in your menu on the left; if you do not see ${labels.length === 1 ? "it" : "them"} yet, refresh the page.`,
+  };
+}

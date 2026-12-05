@@ -205,7 +205,7 @@ interface LeaveRequest {
   submittedAt: string; status: "pending" | "approved" | "returned"; adminNote?: string;
 }
 
-type NotifType = "submission" | "leave_request" | "referral_approval" | "renewal" | "storage" | "helpdesk" | "faq_review";
+type NotifType = "submission" | "leave_request" | "referral_approval" | "renewal" | "storage" | "helpdesk" | "faq_review" | "tag_added";
 
 /** A renewal notification points at a tool: consultation notices at the Consultation Tool, everything else at Scholar Renewal. */
 function renewalNotifPage(n: { title: string }): "scholarRenewal" | "scholarCounseling" {
@@ -1860,8 +1860,8 @@ function AdminNotificationsPage({ notifications, submissions, leaveRequests, all
       <div className="space-y-2">
         {sorted.map(n => {
           const status = getBadgeStatusForNotif(n);
-          const typeIcon = n.type==="submission" ? <ClipboardCheck size={16} className="text-accent"/> : n.type==="referral_approval" ? <ClipboardList size={16} className="text-[#0088cc]"/> : n.type==="renewal" ? <RotateCw size={16} className="text-sky-700"/> : n.type==="storage" ? <HardDrive size={16} className="text-amber-800"/> : n.type==="helpdesk" ? <MessagesSquare size={16} className="text-sky-700"/> : n.type==="faq_review" ? <Lightbulb size={16} className="text-amber-700"/> : <Plane size={16} className="text-purple-500"/>;
-          const typeBg = n.type==="submission" ? "bg-accent/15" : n.type==="referral_approval" ? "bg-[#0088cc]/15" : n.type==="renewal" ? "bg-sky-100" : n.type==="storage" ? "bg-amber-100" : n.type==="helpdesk" ? "bg-sky-100" : n.type==="faq_review" ? "bg-amber-100" : "bg-purple-100";
+          const typeIcon = n.type==="submission" ? <ClipboardCheck size={16} className="text-accent"/> : n.type==="referral_approval" ? <ClipboardList size={16} className="text-[#0088cc]"/> : n.type==="renewal" ? <RotateCw size={16} className="text-sky-700"/> : n.type==="storage" ? <HardDrive size={16} className="text-amber-800"/> : n.type==="helpdesk" ? <MessagesSquare size={16} className="text-sky-700"/> : n.type==="faq_review" ? <Lightbulb size={16} className="text-amber-700"/> : n.type==="tag_added" ? <Sparkles size={16} className="text-sky-700"/> : <Plane size={16} className="text-purple-500"/>;
+          const typeBg = n.type==="submission" ? "bg-accent/15" : n.type==="referral_approval" ? "bg-[#0088cc]/15" : n.type==="renewal" ? "bg-sky-100" : n.type==="storage" ? "bg-amber-100" : n.type==="helpdesk" ? "bg-sky-100" : n.type==="faq_review" ? "bg-amber-100" : n.type==="tag_added" ? "bg-sky-100" : "bg-purple-100";
           return (
             <button key={n.id} onClick={()=>openNotif(n)}
               className={`w-full flex items-start gap-4 p-4 rounded-2xl border text-left transition-all hover:shadow-md ${!n.read?"bg-secondary border-accent/30 shadow-sm":"bg-card border-border hover:bg-muted/20"}`}>
@@ -1875,7 +1875,7 @@ function AdminNotificationsPage({ notifications, submissions, leaveRequests, all
                 <p className="text-xs text-muted-foreground mt-1">{formatTimestamp(n.timestamp)}</p>
               </div>
               <div className="flex flex-col items-end gap-2 flex-shrink-0">
-                {n.type!=="renewal"&&n.type!=="storage"&&n.type!=="helpdesk"&&n.type!=="faq_review"&&<StatusBadge status={status}/>}
+                {n.type!=="renewal"&&n.type!=="storage"&&n.type!=="helpdesk"&&n.type!=="faq_review"&&n.type!=="tag_added"&&<StatusBadge status={status}/>}
                 <button onClick={e=>{e.stopPropagation();onDelete(n.id);}}
                   className="p-1 rounded-lg hover:bg-red-50 hover:text-red-500 text-muted-foreground transition-colors">
                   <Trash2 size={13}/>
@@ -1891,11 +1891,11 @@ function AdminNotificationsPage({ notifications, submissions, leaveRequests, all
         <Modal title={selected.title} onClose={()=>setSelected(null)} wide>
           <div className="space-y-4">
             <div className="flex items-center gap-3 p-3 rounded-xl bg-muted/30 border border-border">
-              <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${selected.type==="submission"?"bg-accent/15":selected.type==="referral_approval"?"bg-[#0088cc]/15":selected.type==="renewal"?"bg-sky-100":selected.type==="storage"?"bg-amber-100":selected.type==="helpdesk"?"bg-sky-100":selected.type==="faq_review"?"bg-amber-100":"bg-purple-100"}`}>
-                {selected.type==="submission"?<ClipboardCheck size={18} className="text-accent"/>:selected.type==="referral_approval"?<ClipboardList size={18} className="text-[#0088cc]"/>:selected.type==="renewal"?<RotateCw size={18} className="text-sky-700"/>:selected.type==="storage"?<HardDrive size={18} className="text-amber-800"/>:selected.type==="helpdesk"?<MessagesSquare size={18} className="text-sky-700"/>:selected.type==="faq_review"?<Lightbulb size={18} className="text-amber-700"/>:<Plane size={18} className="text-purple-500"/>}
+              <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${selected.type==="submission"?"bg-accent/15":selected.type==="referral_approval"?"bg-[#0088cc]/15":selected.type==="renewal"?"bg-sky-100":selected.type==="storage"?"bg-amber-100":selected.type==="helpdesk"?"bg-sky-100":selected.type==="faq_review"?"bg-amber-100":selected.type==="tag_added"?"bg-sky-100":"bg-purple-100"}`}>
+                {selected.type==="submission"?<ClipboardCheck size={18} className="text-accent"/>:selected.type==="referral_approval"?<ClipboardList size={18} className="text-[#0088cc]"/>:selected.type==="renewal"?<RotateCw size={18} className="text-sky-700"/>:selected.type==="storage"?<HardDrive size={18} className="text-amber-800"/>:selected.type==="helpdesk"?<MessagesSquare size={18} className="text-sky-700"/>:selected.type==="faq_review"?<Lightbulb size={18} className="text-amber-700"/>:selected.type==="tag_added"?<Sparkles size={18} className="text-sky-700"/>:<Plane size={18} className="text-purple-500"/>}
               </div>
               <div><p className="text-sm font-bold text-foreground">{selected.userName}</p><p className="text-xs text-muted-foreground">{formatTimestamp(selected.timestamp)}</p></div>
-              {selected.type!=="referral_approval"&&selected.type!=="renewal"&&selected.type!=="storage"&&selected.type!=="helpdesk"&&selected.type!=="faq_review"&&<div className="ml-auto"><StatusBadge status={getBadgeStatusForNotif(selected)}/></div>}
+              {selected.type!=="referral_approval"&&selected.type!=="renewal"&&selected.type!=="storage"&&selected.type!=="helpdesk"&&selected.type!=="faq_review"&&selected.type!=="tag_added"&&<div className="ml-auto"><StatusBadge status={getBadgeStatusForNotif(selected)}/></div>}
             </div>
 
             {selected.type==="submission"&&(()=>{
@@ -1957,6 +1957,10 @@ function AdminNotificationsPage({ notifications, submissions, leaveRequests, all
               </div>
             )}
 
+            {selected.type==="tag_added"&&(
+              <p className="text-sm text-foreground">{selected.message}</p>
+            )}
+
             {selected.type==="faq_review"&&(
               <div className="space-y-3">
                 <p className="text-sm text-foreground">{selected.message}</p>
@@ -1971,7 +1975,7 @@ function AdminNotificationsPage({ notifications, submissions, leaveRequests, all
               </div>
             )}
 
-            {selected.type!=="referral_approval"&&selected.type!=="renewal"&&selected.type!=="storage"&&selected.type!=="helpdesk"&&selected.type!=="faq_review"&&getStatusForNotif(selected)==="pending"&&(
+            {selected.type!=="referral_approval"&&selected.type!=="renewal"&&selected.type!=="storage"&&selected.type!=="helpdesk"&&selected.type!=="faq_review"&&selected.type!=="tag_added"&&getStatusForNotif(selected)==="pending"&&(
               <div className="space-y-3 border-t border-border pt-3">
                 {showReturnInput?(
                   <div className="space-y-2">
@@ -1986,7 +1990,7 @@ function AdminNotificationsPage({ notifications, submissions, leaveRequests, all
                 )}
               </div>
             )}
-            {selected.type!=="referral_approval"&&selected.type!=="renewal"&&selected.type!=="storage"&&selected.type!=="helpdesk"&&selected.type!=="faq_review"&&getStatusForNotif(selected)!=="pending"&&<div className={`p-3 rounded-xl border text-sm font-medium text-center ${getStatusForNotif(selected)==="approved"?"border-green-200 bg-green-50 text-green-700":"border-red-200 bg-red-50 text-red-700"}`}>{getStatusForNotif(selected)==="approved"?"✓ Approved":"✗ Returned"}</div>}
+            {selected.type!=="referral_approval"&&selected.type!=="renewal"&&selected.type!=="storage"&&selected.type!=="helpdesk"&&selected.type!=="faq_review"&&selected.type!=="tag_added"&&getStatusForNotif(selected)!=="pending"&&<div className={`p-3 rounded-xl border text-sm font-medium text-center ${getStatusForNotif(selected)==="approved"?"border-green-200 bg-green-50 text-green-700":"border-red-200 bg-red-50 text-red-700"}`}>{getStatusForNotif(selected)==="approved"?"✓ Approved":"✗ Returned"}</div>}
           </div>
         </Modal>
       )}
@@ -2012,7 +2016,7 @@ function StaffNotificationsPage({ userId, notifications, submissions, onMarkRead
   // Staff see notifications about their own submissions being approved/returned, the renewal notices addressed to them (evaluator, consultation
   // staff) and referrals waiting for their approval (Division Head).
   const myNotifs = notifications
-    .filter(n => (n.type === "submission" || n.type === "renewal" || n.type === "referral_approval" || n.type === "storage" || n.type === "helpdesk" || n.type === "faq_review") && n.userId === userId)
+    .filter(n => (n.type === "submission" || n.type === "renewal" || n.type === "referral_approval" || n.type === "storage" || n.type === "helpdesk" || n.type === "faq_review" || n.type === "tag_added") && n.userId === userId)
     .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
   const [referralFor, setReferralFor] = useState<AppNotification | null>(null);
   const [confirmingClear, setConfirmingClear] = useState(false);
@@ -2065,8 +2069,8 @@ function StaffNotificationsPage({ userId, notifications, submissions, onMarkRead
               <div key={n.id} onClick={() => onMarkRead(n.id)}
                 className={`relative bg-card rounded-2xl border p-4 transition-all ${!n.read ? "border-accent/40 bg-secondary/30 shadow-sm" : "border-border"}`}>
                 <div className="flex items-start gap-3">
-                  <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${n.type === "renewal" ? "bg-sky-100" : n.type === "storage" ? "bg-amber-100" : n.type === "helpdesk" ? "bg-sky-100" : n.type === "faq_review" ? "bg-amber-100" : "bg-[#0088cc]/15"}`}>
-                    {n.type === "renewal" ? <RotateCw size={18} className="text-sky-700"/> : n.type === "storage" ? <HardDrive size={18} className="text-amber-800"/> : n.type === "helpdesk" ? <MessagesSquare size={18} className="text-sky-700"/> : n.type === "faq_review" ? <Lightbulb size={18} className="text-amber-700"/> : <ClipboardList size={18} className="text-[#0088cc]"/>}
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${n.type === "renewal" ? "bg-sky-100" : n.type === "storage" ? "bg-amber-100" : n.type === "helpdesk" ? "bg-sky-100" : n.type === "faq_review" ? "bg-amber-100" : n.type === "tag_added" ? "bg-sky-100" : "bg-[#0088cc]/15"}`}>
+                    {n.type === "renewal" ? <RotateCw size={18} className="text-sky-700"/> : n.type === "storage" ? <HardDrive size={18} className="text-amber-800"/> : n.type === "helpdesk" ? <MessagesSquare size={18} className="text-sky-700"/> : n.type === "faq_review" ? <Lightbulb size={18} className="text-amber-700"/> : n.type === "tag_added" ? <Sparkles size={18} className="text-sky-700"/> : <ClipboardList size={18} className="text-[#0088cc]"/>}
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-0.5">
@@ -3065,7 +3069,7 @@ export default function App() {
 
   const unreadCount = notifications.filter(n =>
     !n.read && (
-      n.type === "referral_approval" || n.type === "renewal" || n.type === "storage" || n.type === "helpdesk" || n.type === "faq_review"
+      n.type === "referral_approval" || n.type === "renewal" || n.type === "storage" || n.type === "helpdesk" || n.type === "faq_review" || n.type === "tag_added"
         ? n.userId === currentUser?.id
         : currentUser?.isAdmin
           ? true
@@ -3147,6 +3151,18 @@ export default function App() {
       window.clearInterval(timer);
     };
   }, [currentUserId]);
+
+  // A "new tool" bell notice from IT (sent when a tag is added in Staff Accounts) means this person's tags just changed: read them again at
+  // once, instead of waiting for the live push on staff_account_tags (which can be missed) or the one-minute timer above.
+  const seenTagNotices = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!currentUserId) return;
+    let fresh = false;
+    for (const n of notifications) {
+      if (n.type === "tag_added" && n.userId === currentUserId && !seenTagNotices.current.has(n.id)) { seenTagNotices.current.add(n.id); fresh = true; }
+    }
+    if (fresh) refreshOwnTagsRef.current();
+  }, [notifications, currentUserId]);
 
   // Same idea as the staff_account_tags subscription above, for the
   // "Scanning Tools" tab: being added/removed as a monitor should show/hide
@@ -3660,7 +3676,7 @@ export default function App() {
   // Division Head) — never blanket-visible to every admin in the division
   // the way submission/leave notifications are, even though this
   // notification also lives in the shared `notifications` table.
-  const scopedNotifications = notifications.filter(n => scopedUserIds.has(n.userId) && ((n.type !== "referral_approval" && n.type !== "renewal" && n.type !== "storage" && n.type !== "helpdesk" && n.type !== "faq_review") || n.userId === currentUser.id));
+  const scopedNotifications = notifications.filter(n => scopedUserIds.has(n.userId) && ((n.type !== "referral_approval" && n.type !== "renewal" && n.type !== "storage" && n.type !== "helpdesk" && n.type !== "faq_review" && n.type !== "tag_added") || n.userId === currentUser.id));
   const scopedAllTasks: TasksData = Object.fromEntries(Object.entries(allTasks).filter(([uid]) => scopedUserIds.has(uid)));
 
   return (
