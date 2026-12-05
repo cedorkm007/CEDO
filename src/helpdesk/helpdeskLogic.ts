@@ -12,7 +12,7 @@ export type ChatState = "waiting_staff" | "assigned" | "waiting_scholar" | "reso
 export type ListTab = "new" | "mine" | "waiting" | "resolved" | "all";
 
 export const TAB_LABEL: Record<ListTab, string> = { new: "New", mine: "Assigned to me", waiting: "Waiting for scholar", resolved: "Resolved", all: "All" };
-export const TAB_ORDER: ListTab[] = ["new", "mine", "waiting", "resolved", "all"];
+export const TAB_ORDER: ListTab[] = ["all", "new", "mine", "waiting", "resolved"];
 export const STATE_LABEL: Record<ChatState, string> = { waiting_staff: "New", assigned: "Assigned", waiting_scholar: "Waiting for scholar", resolved: "Resolved" };
 export const STATE_TONE: Record<ChatState, "amber" | "blue" | "grey" | "green"> = { waiting_staff: "amber", assigned: "blue", waiting_scholar: "grey", resolved: "green" };
 
