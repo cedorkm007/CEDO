@@ -100,7 +100,11 @@ await test("every new word of the scholar chat exists in English, Filipino and B
   const keys = [...new Set([...group.matchAll(/t\(lang, "([A-Za-z]+)"/g)].map(m => m[1]).filter(k => /^(group|kind|noGroups|individual|sys)/.test(k)))];
   assert.ok(keys.length >= 12, keys.join());
   const dicts = text.split(/\n};\n/);
-  for (const k of [...keys, "groupsTitle", "groupsHint", "sysGroupCreated", "sysClosed", "sysReopened", "sysRemoved", "sysLeft"]) for (let i = 0; i < 3; i++) assert.ok(new RegExp(`\\n  ${k}: `).test(dicts[i]), `${k} in dictionary ${i}`);
+  for (const k of [...keys, "groupsTitle", "groupsHint", "sysGroupCreated", "sysClosed", "sysReopened", "sysRemoved", "sysLeft", "privacyGroups"]) for (let i = 0; i < 3; i++) assert.ok(new RegExp(`\\n  ${k}: `).test(dicts[i]), `${k} in dictionary ${i}`);
+});
+await test("the privacy notice the scholar accepts also explains group chats (fixed text in the app, so editing the FAQ Manager notice cannot remove it)", () => {
+  assert.ok(panel.includes('t(lang, "privacyGroups")') && panel.indexOf("privacyGroups") > panel.indexOf("start.privacy_notice") && panel.indexOf("privacyGroups") < panel.indexOf('t(lang, "privacyOk")'));
+  for (const k of ["everyone in the group can read", "first name and the first letter of your surname", "leave a group at any time"]) assert.ok(text.includes(k), k);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
