@@ -2,6 +2,7 @@
 // so hiding a button here is never the only protection.
 import { supabase } from "@/lib/supabase";
 import type { ChatState, ListTab } from "./helpdeskLogic";
+import type { HdReport, StaffReportRow } from "./reportsLogic";
 
 export type Answer<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -52,3 +53,10 @@ export const reopen = (id: string) => rpc<null>("hd_reopen", { p_conversation: i
 export const quickList = () => rpc<QuickReply[]>("hd_quick_list");
 export const quickSave = (p: { id?: string; title: string; body: string; shared: boolean }) => rpc<string>("hd_quick_save", { p });
 export const quickDelete = (id: string) => rpc<null>("hd_quick_delete", { p_id: id });
+
+// ── Reports and "Turn into FAQ" (supabase_migration_chat_reports.sql) ──
+export const report = (from: string, to: string) => rpc<HdReport>("hd_report", { p_from: from, p_to: to });
+/** Per-person numbers: the database lets only the IT administrator account read them. */
+export const reportStaff = (from: string, to: string) => rpc<{ from: string; to: string; people: StaffReportRow[] }>("hd_report_staff", { p_from: from, p_to: to });
+/** Sends a question and an answer to the FAQ Manager as a draft request. The answer comes back as it was saved (names, e-mail addresses and long numbers taken out). */
+export const draftFaq = (id: string, question: string, answer: string) => rpc<{ id: string; question: string; answer: string }>("hd_draft_faq", { p_conversation: id, p_question: question, p_answer: answer });

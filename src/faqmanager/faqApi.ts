@@ -2,6 +2,7 @@
 // (supabase_migration_faq_manager.sql), so hiding a tab here is never the only protection.
 import { supabase } from "@/lib/supabase";
 import type { FaqSettings, ImportRow, ExportedFaq, Topic, WordLists } from "./faqLogic";
+import type { DraftRequest, FaqReport } from "@/helpdesk/reportsLogic";
 
 export type Answer<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -64,3 +65,12 @@ export const saveSettings = (s: FaqSettings) => rpc("faq_admin_save_settings", {
 export const words = () => rpc<WordLists>("faq_admin_words");
 export const saveWords = (w: WordLists) => rpc("faq_admin_save_words", { p: w });
 export const activity = (limit: number) => rpc<Activity[]>("faq_admin_activity", { p_limit: limit });
+
+// ── Reports and requests from the Helpdesk (supabase_migration_chat_reports.sql) ──
+export const report = (from: string, to: string) => rpc<FaqReport>("faq_admin_report", { p_from: from, p_to: to });
+export const drafts = (status: "new" | "used" | "dismissed" | "all") => rpc<DraftRequest[]>("faq_admin_drafts", { p_status: status });
+/** Makes a DRAFT FAQ from the request (never published here) and returns its id. */
+export const draftUse = (id: string) => rpc<string>("faq_admin_draft_use", { p_id: id });
+export const draftDismiss = (id: string) => rpc("faq_admin_draft_dismiss", { p_id: id });
+/** Called when an FAQ editor signs in: adds a bell reminder if FAQs need a review (at most one a week). See supabase_migration_faq_review_reminder.sql. */
+export const reviewRemind = () => rpc<number>("faq_review_remind");

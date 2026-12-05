@@ -1,10 +1,11 @@
 // One chat for staff: who the scholar is, the whole conversation (what the assistant showed too), the answer box with quick replies, internal notes, hand over and resolve.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, ArrowLeft, CheckCircle2, ListPlus, RotateCcw, Send, StickyNote, UserPlus } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, Lightbulb, ListPlus, RotateCcw, Send, StickyNote, UserPlus } from "lucide-react";
 import { ModalShell } from "@/sead/components/SeadUiShell";
-import { Btn, ConfirmBox, ErrorLine, Hint, Pill, inputClass } from "@/faqmanager/components/faqUi";
+import { Btn, ConfirmBox, ErrorLine, Hint, OkLine, Pill, inputClass } from "@/faqmanager/components/faqUi";
 import * as api from "../helpdeskApi";
+import { draftProblem } from "../reportsLogic";
 import { STATE_LABEL, STATE_TONE, ago, describeAutomatic, fillQuickReply, senderLabel, transferProblem } from "../helpdeskLogic";
 import { QuickRepliesBox } from "./QuickReplies";
 
@@ -46,6 +47,51 @@ function TransferBox({ chatId, onDone, onClose }: { chatId: string; onDone: () =
   );
 }
 
+/** "Turn into FAQ": sends a question and an answer to the FAQ Manager as a draft request. The database takes the scholar's name, e-mail addresses and long numbers out. */
+function DraftFaqBox({ chatId, question, answer, onClose }: { chatId: string; question: string; answer: string; onClose: () => void }) {
+  const [q, setQ] = useState(question.slice(0, 300));
+  const [a, setA] = useState(answer);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState<{ question: string; answer: string } | null>(null);
+  async function go() {
+    const problem = draftProblem(q, a);
+    if (problem) { setError(problem); return; }
+    setBusy(true); setError("");
+    const r = await api.draftFaq(chatId, q.trim(), a.trim());
+    setBusy(false);
+    if (r.ok === false) { setError(r.error); return; }
+    setSaved(r.data);
+  }
+  return createPortal(
+    <ModalShell title="Turn into FAQ" onClose={onClose}>
+      {saved ? (
+        <>
+          <OkLine>Sent to the FAQ Manager as a draft request. This is what was saved:</OkLine>
+          <p className="rounded-lg bg-muted/60 px-3 py-2 text-[13px]"><span className="font-bold">Question:</span> {saved.question}</p>
+          <p className="whitespace-pre-wrap rounded-lg bg-muted/60 px-3 py-2 text-[13px]"><span className="font-bold">Answer:</span> {saved.answer}</p>
+          <div className="flex justify-end"><Btn onClick={onClose}>Done</Btn></div>
+        </>
+      ) : (
+        <>
+          <Hint>Write the question the way other scholars would ask it, and a short answer that works for everyone. The scholar's name, e-mail addresses and long numbers are taken out automatically, and the chat is not linked to the request. Please check that nothing personal is left. The FAQ Manager decides whether it becomes a FAQ.</Hint>
+          <label className="block space-y-1">
+            <span className="text-[12.5px] font-bold">The question</span>
+            <input className={inputClass} maxLength={300} value={q} onChange={e => setQ(e.target.value)} />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-[12.5px] font-bold">The answer</span>
+            <textarea className={`${inputClass} resize-y`} rows={6} maxLength={4000} value={a} onChange={e => setA(e.target.value)} />
+          </label>
+          <ErrorLine>{error}</ErrorLine>
+          <div className="flex justify-end gap-2"><Btn kind="ghost" onClick={onClose}>Cancel</Btn><Btn disabled={busy} onClick={() => void go()}>{busy ? "Please wait…" : "Send to the FAQ Manager"}</Btn></div>
+        </>
+      )}
+    </ModalShell>,
+    document.body,
+  );
+}
+
 export function ChatView({ id, onBack, onChanged, full = true }: { id: string; onBack: () => void; onChanged: () => void; full?: boolean }) {
   const [data, setData] = useState<api.OpenChat | null>(null);
   const [error, setError] = useState("");
@@ -54,7 +100,7 @@ export function ChatView({ id, onBack, onChanged, full = true }: { id: string; o
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [quick, setQuick] = useState<api.QuickReply[]>([]);
-  const [box, setBox] = useState<"" | "transfer" | "quick" | "resolve">("");
+  const [box, setBox] = useState<"" | "transfer" | "quick" | "resolve" | "faq">("");
   const bottom = useRef<HTMLDivElement>(null);
   const last = useRef(0);
 
@@ -121,6 +167,7 @@ export function ChatView({ id, onBack, onChanged, full = true }: { id: string; o
           {c.state !== "resolved" && canAct && <Btn small kind="ghost" onClick={() => setBox("transfer")}><UserPlus size={13} /> Hand over</Btn>}
           {c.state !== "resolved" && (c.mine || !c.assigned_name) && <Btn small kind="ghost" disabled={busy} onClick={() => setBox("resolve")}><CheckCircle2 size={13} /> Resolve</Btn>}
           {c.state === "resolved" && <Btn small kind="ghost" disabled={busy} onClick={() => void act(() => api.reopen(id))}><RotateCcw size={13} /> Re-open</Btn>}
+          {full && <Btn small kind="ghost" onClick={() => setBox("faq")}><Lightbulb size={13} /> Turn into FAQ</Btn>}
         </div>
       </div>
 
@@ -176,6 +223,7 @@ export function ChatView({ id, onBack, onChanged, full = true }: { id: string; o
       </div>
 
       {box === "transfer" && <TransferBox chatId={id} onClose={() => setBox("")} onDone={() => { setBox(""); void load(); onChanged(); }} />}
+      {box === "faq" && <DraftFaqBox chatId={id} question={c.description} answer={[...data.messages].reverse().find(m => m.sender === "staff")?.body ?? ""} onClose={() => setBox("")} />}
       {box === "quick" && <QuickRepliesBox list={quick} onChanged={() => void loadQuick()} onClose={() => setBox("")} />}
       {box === "resolve" && (
         <ConfirmBox title="Resolve this chat?" yes="Resolve" onClose={() => setBox("")} run={async () => { const r = await api.resolve(id); if (r.ok === false) return r.error; await load(); onChanged(); return ""; }}>

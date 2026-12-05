@@ -8,12 +8,12 @@ import { Btn, ConfirmBox, ErrorLine, inputAuto, inputClass, OkLine, Pill, Status
 
 const PAGE = 25;
 
-export function FaqListPanel({ topics, onChanged }: { topics: Topic[]; onChanged: () => void }) {
+export function FaqListPanel({ topics, onChanged, initialReview = "" }: { topics: Topic[]; onChanged: () => void; initialReview?: string }) {
   const [search, setSearch] = useState("");
   const [typed, setTyped] = useState("");
   const [topic, setTopic] = useState("");
   const [status, setStatus] = useState("");
-  const [review, setReview] = useState("");
+  const [review, setReview] = useState(initialReview);
   const [page, setPage] = useState(0);
   const [picked, setPicked] = useState<string[]>([]);
   const [editing, setEditing] = useState<string | null | "new">(null);

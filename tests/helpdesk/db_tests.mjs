@@ -195,7 +195,7 @@ check("19 the file run again does not touch an urgent message staff wrote", (awa
 await q("update faq_settings set urgent_message = 'I''m really sorry you are going through this. You are not alone. Please call the NCMH Crisis Hotline at 1553 (free) or 911 right now. I am also sending your message to CEDO staff.'");
 
 // 20. undo
-await db.exec(read(UNDO)); await db.exec(read(UNDO));
+await db.exec(read("undo_chat_reports.sql")); await db.exec(read(UNDO)); await db.exec(read(UNDO));
 const tablesLeft = (await q("select count(*)::int n from information_schema.tables where table_name in ('helpdesk_notes','helpdesk_transfers','helpdesk_quick_replies')"))[0].n;
 const fnsLeft = (await q("select count(*)::int n from pg_proc where proname like 'hd\\_%' or proname like '\\_hd\\_%' or proname in ('is_scholar_helpdesk','chat_poll','chat_unread','helpdesk_purge_old')"))[0].n;
 check("20 the undo removes the Helpdesk functions, notes, transfers and quick replies (twice is fine) and keeps the chat messages",

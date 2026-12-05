@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FileSpreadsheet, History, ListTree, MessageCircleQuestion, Search, Settings2, SpellCheck } from "lucide-react";
+import { BarChart3, FileSpreadsheet, History, ListTree, MessageCircleQuestion, Search, Settings2, SpellCheck } from "lucide-react";
 import * as api from "./faqApi";
 import { FaqListPanel } from "./components/FaqListPanel";
 import { TopicsPanel } from "./components/TopicsPanel";
@@ -8,14 +8,16 @@ import { ImportExportPanel } from "./components/ImportExportPanel";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { ActivityPanel, WordsPanel } from "./components/WordsPanel";
 import { FaqEditor } from "./components/FaqEditor";
+import { ReportsPanel } from "./components/ReportsPanel";
 import { useLoad } from "./components/faqUi";
 
-type Tab = "faqs" | "topics" | "test" | "files" | "settings" | "words" | "activity";
+type Tab = "faqs" | "topics" | "test" | "reports" | "files" | "settings" | "words" | "activity";
 
 const TABS: { key: Tab; label: string; icon: React.ReactNode }[] = [
   { key: "faqs", label: "FAQs", icon: <MessageCircleQuestion size={14} /> },
   { key: "topics", label: "Topics", icon: <ListTree size={14} /> },
   { key: "test", label: "Test the search", icon: <Search size={14} /> },
+  { key: "reports", label: "Reports", icon: <BarChart3 size={14} /> },
   { key: "files", label: "Import / Export", icon: <FileSpreadsheet size={14} /> },
   { key: "settings", label: "Settings", icon: <Settings2 size={14} /> },
   { key: "words", label: "Word lists", icon: <SpellCheck size={14} /> },
@@ -32,6 +34,7 @@ export function FaqManagerPage() {
   const [tab, setTab] = useState<Tab>("faqs");
   const [open, setOpen] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
+  const [startReview, setStartReview] = useState("");
   const topics = useLoad(() => api.topics(), "topics");
   const list = topics.data ?? [];
 
@@ -42,16 +45,17 @@ export function FaqManagerPage() {
 
       <div className="mb-5 flex w-full gap-1 overflow-x-auto border-b border-border" role="tablist" aria-label="FAQ Manager">
         {TABS.map(t => (
-          <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
+          <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => { setTab(t.key); setStartReview(""); }}
             className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-[13.5px] font-bold transition-colors ${tab === t.key ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
             {t.icon} {t.label}
           </button>
         ))}
       </div>
 
-      {tab === "faqs" && <FaqListPanel key={version} topics={list} onChanged={() => void topics.reload()} />}
+      {tab === "faqs" && <FaqListPanel key={`${version}-${startReview}`} topics={list} initialReview={startReview} onChanged={() => void topics.reload()} />}
       {tab === "topics" && <TopicsPanel topics={list} loading={topics.loading} error={topics.error} onChanged={() => void topics.reload()} />}
       {tab === "test" && <TestSearchPanel onOpen={setOpen} />}
+      {tab === "reports" && <ReportsPanel onOpen={setOpen} onShowOverdue={() => { setStartReview("overdue"); setTab("faqs"); }} onChanged={() => { void topics.reload(); setVersion(v => v + 1); }} />}
       {tab === "files" && <ImportExportPanel topics={list} onChanged={() => { void topics.reload(); setVersion(v => v + 1); }} />}
       {tab === "settings" && <SettingsPanel />}
       {tab === "words" && <WordsPanel />}
