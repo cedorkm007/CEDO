@@ -3,6 +3,7 @@
 -- Undoes supabase_migration_chat_panel.sql (scholar chat, Phase 2): removes the chat functions and tables.
 -- IT ERASES every chat message written so far, the scholars' language choices and the Yes / No answers.
 -- The FAQ Manager (Phase 1) and everything else in the project are not touched. Safe to run twice.
+-- If the Scholar Helpdesk (Phase 3, supabase_migration_helpdesk.sql) was run, run undo_helpdesk.sql FIRST; this file stops with an error otherwise.
 -- ─────────────────────────────────────────────────────────────
 begin;
 

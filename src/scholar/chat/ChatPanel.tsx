@@ -1,14 +1,17 @@
 // The scholar's chat: the round button on every portal page and the panel it opens.
 // Menu first (topics, then questions), typed questions are searched in the FAQs the office wrote, Yes / No under each answer, "My status" buttons, and a hand-over to staff.
-// In this phase the hand-over only shows what will happen: staff replies come later. Everything said is saved, so the chat can be picked up again.
+// "Talk to a staff member" sends the chat to the Scholar Helpdesk; from then on the scholar's messages go to staff, the panel asks for staff answers every few seconds while it is open,
+// and a dot on the chat button says an answer is waiting. Everything said is saved, so the chat can be picked up again.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ArrowLeft, ExternalLink, History, Loader2, MessageCircle, Plus, Send, UserRound, X } from "lucide-react";
 import { parseAnswer } from "@/faqmanager/faqLogic";
 import { FaqIcon } from "@/faqmanager/components/FaqIcon";
 import * as api from "./chatApi";
-import type { ChatListItem, ChatMessage, ChatStart, ChatTopic, Lang, StatusKind } from "./chatApi";
+import type { ChatConversation, ChatListItem, ChatMessage, ChatStart, ChatTopic, Lang, StatusKind } from "./chatApi";
+import { useLiveReload } from "@/lib/liveUpdates";
 import { LANG_NAME, t, topicName } from "./chatText";
 import { loadStatus, type StatusCard } from "./chatStatus";
+import { mergeMessages } from "./chatLogic";
 
 const NAVY = "#062444";
 const pstr = (m: ChatMessage, k: string): string => (typeof m.payload[k] === "string" ? (m.payload[k] as string) : "");
@@ -26,8 +29,8 @@ function Answer({ text }: { text: string }) {
   );
 }
 
-function Bubble({ mine, children, tone }: { mine?: boolean; children: React.ReactNode; tone?: "urgent" | "system" }) {
-  const look = mine ? "ml-auto bg-[#062444] text-white" : tone === "urgent" ? "border border-red-300 bg-red-50 text-red-900" : tone === "system" ? "border border-dashed border-slate-300 bg-slate-50 text-slate-700" : "bg-white text-slate-800 border border-[#e6ecf5]";
+function Bubble({ mine, children, tone }: { mine?: boolean; children: React.ReactNode; tone?: "urgent" | "system" | "staff" }) {
+  const look = mine ? "ml-auto bg-[#062444] text-white" : tone === "staff" ? "border border-[#0088cc]/40 bg-sky-50 text-slate-800" : tone === "urgent" ? "border border-red-300 bg-red-50 text-red-900" : tone === "system" ? "border border-dashed border-slate-300 bg-slate-50 text-slate-700" : "bg-white text-slate-800 border border-[#e6ecf5]";
   return <div className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 ${look} ${mine ? "rounded-br-md" : "rounded-bl-md"}`}>{children}</div>;
 }
 
@@ -64,25 +67,47 @@ export interface ChatLauncherProps {
 /** The round button at the bottom right of every portal page, and the chat it opens. */
 export function ChatLauncher(props: ChatLauncherProps) {
   const [open, setOpen] = useState(false);
+  const [unread, setUnread] = useState<{ count: number; conversation_id: string | null }>({ count: 0, conversation_id: null });
+  const [startWith, setStartWith] = useState<string | null>(null);
+  const off = useRef(false);        // the chat's database part is not installed: stop asking
+  const refresh = useCallback(async () => {
+    if (off.current) return;
+    const r = await api.chatUnread();
+    if (r.ok === false) { if (/not set up/i.test(r.error)) off.current = true; return; }
+    setUnread(r.data);
+  }, []);
+  useEffect(() => { void refresh(); }, [refresh]);                      // once when the portal opens
+  useLiveReload(() => { if (!open) void refresh(); });                  // and whenever the portal's change code moves: a staff answer rings the bell, which moves it
+  useEffect(() => {                                                      // a phone notification opens the portal with ?chat=open
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("chat") !== "open") return;
+    url.searchParams.delete("chat");
+    window.history.replaceState(window.history.state, "", url.toString());
+    setStartWith(null); setOpen(true);
+  }, []);
+  const openPanel = () => { setStartWith(unread.count > 0 ? unread.conversation_id : null); setOpen(true); };
+  const closePanel = () => { setOpen(false); setUnread({ count: 0, conversation_id: null }); void refresh(); };
   return (
     <>
       {!open && (
-        <button type="button" onClick={() => setOpen(true)} aria-label={t("en", "open")} data-testid="chat-open"
+        <button type="button" onClick={openPanel} aria-label={unread.count > 0 ? `${t("en", "open")} — ${t("en", "newReply")}` : t("en", "open")} data-testid="chat-open"
           className="fixed bottom-20 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#F3BC00] text-[#062444] shadow-xl transition hover:scale-105 md:bottom-6 md:right-6">
           <MessageCircle size={26} />
+          {unread.count > 0 && <span data-testid="chat-unread" className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-bold text-white ring-2 ring-white">{unread.count}</span>}
         </button>
       )}
-      {open && <ChatPanel {...props} onClose={() => setOpen(false)} />}
+      {open && <ChatPanel {...props} initialConversation={startWith} onClose={closePanel} />}
     </>
   );
 }
 
-function ChatPanel({ scholarIdNumber, onNavigate, onClose }: ChatLauncherProps & { onClose: () => void }) {
+function ChatPanel({ scholarIdNumber, onNavigate, onClose, initialConversation }: ChatLauncherProps & { onClose: () => void; initialConversation?: string | null }) {
   const [start, setStart] = useState<ChatStart | null>(null);
   const [loadError, setLoadError] = useState("");
   const [lang, setLang] = useState<Lang>("en");
   const [accepted, setAccepted] = useState(false);
   const [convId, setConvId] = useState<string | null>(null);
+  const [conv, setConv] = useState<ChatConversation | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [view, setView] = useState<"chat" | "handover" | "history">("chat");
   const [showMenu, setShowMenu] = useState(true);
@@ -99,9 +124,28 @@ function ChatPanel({ scholarIdNumber, onNavigate, onClose }: ChatLauncherProps &
     const out = await api.chatStart(conversation);
     if (out.ok === false) { setLoadError(out.error); return; }
     setStart(out.data); setLang(out.data.language); setAccepted(out.data.privacy_accepted);
-    setConvId(out.data.conversation?.id ?? null); setMessages(out.data.messages); setShowMenu(out.data.messages.length === 0);
+    setConvId(out.data.conversation?.id ?? null); setConv(out.data.conversation); setMessages(out.data.messages); setShowMenu(out.data.messages.length === 0);
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(initialConversation); }, [load, initialConversation]);
+
+  // A chat that is with staff: ask for new messages every few seconds while the panel is open and the page is visible.
+  const withStaff = conv !== null && conv.state !== "assistant";
+  const busyRef = useRef(false); busyRef.current = busy;
+  const lastSeq = useRef(0);
+  useEffect(() => { lastSeq.current = messages.reduce((n, m) => Math.max(n, m.seq ?? 0), 0); }, [messages]);
+  useEffect(() => {
+    if (!convId || !withStaff || view !== "chat" || conv?.state === "resolved") return;
+    let stop = false;
+    const tick = async () => {
+      if (document.hidden || busyRef.current) return;
+      const r = await api.chatPoll(convId, lastSeq.current);
+      if (stop || r.ok === false) return;
+      setConv(r.data.conversation);
+      if (r.data.messages.length) setMessages(prev => mergeMessages(prev, r.data.messages));
+    };
+    const timer = setInterval(() => void tick(), 5000);
+    return () => { stop = true; clearInterval(timer); };
+  }, [convId, withStaff, view, conv?.state]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
   useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [messages, view, showMenu, busy]);
 
@@ -112,10 +156,8 @@ function ChatPanel({ scholarIdNumber, onNavigate, onClose }: ChatLauncherProps &
     setBusy(false);
     if (out.ok === false) { setError(out.error); return false; }
     setConvId(out.data.conversation_id);
-    setMessages(prev => {
-      const seen = new Set(prev.map(m => m.id));
-      return [...prev, ...out.data.messages.filter(m => !seen.has(m.id))];
-    });
+    if (out.data.conversation) setConv(out.data.conversation);
+    setMessages(prev => mergeMessages(prev, out.data.messages));
     setShowMenu(false);
     return true;
   }
@@ -145,7 +187,7 @@ function ChatPanel({ scholarIdNumber, onNavigate, onClose }: ChatLauncherProps &
     const out = await api.chatNew();
     setBusy(false);
     if (out.ok === false) { setError(out.error); return; }
-    setConvId(out.data); setMessages([]); setShowMenu(true); setView("chat"); setError("");
+    setConvId(out.data); setConv(null); setMessages([]); setShowMenu(true); setView("chat"); setError("");
   }
   async function openHistory() {
     setView("history"); setHistory(null);
@@ -173,8 +215,18 @@ function ChatPanel({ scholarIdNumber, onNavigate, onClose }: ChatLauncherProps &
       const body = fb ? t(lang, fb === "yes" ? "sentYes" : "sentNo") : st ? t(lang, `status${st[0].toUpperCase()}${st.slice(1)}`) : m.body;
       return <Bubble mine><p className="whitespace-pre-line text-[13.5px]">{body}</p></Bubble>;
     }
+    if (m.sender === "staff") {
+      return (
+        <div className="max-w-[88%]">
+          <p className="mb-0.5 text-[11px] font-bold text-slate-500">{t(lang, "staffName")}{pstr(m, "staff_name") ? ` · ${pstr(m, "staff_name")}` : ""}</p>
+          <Bubble tone="staff"><p className="whitespace-pre-line text-[13.5px]">{m.body}</p></Bubble>
+        </div>
+      );
+    }
     if (m.sender === "system") {
-      return <Bubble tone="system"><p className="text-[12.5px]">{pstr(m, "key") === "handover_preview" ? t(lang, "previewNote") : m.body}</p>{officeLine && <p className="mt-1 text-[12px] text-slate-500">{officeLine}</p>}</Bubble>;
+      const key = pstr(m, "key");
+      const words = key === "handover_preview" ? t(lang, "previewNote") : key === "forwarded" ? t(lang, "forwardedNote") : key === "resolved" ? t(lang, "resolvedNote", { days: String(m.payload.days ?? conv?.reopen_days ?? 7) }) : m.body;
+      return <Bubble tone="system"><p className="text-[12.5px]">{words}</p>{key === "forwarded" && officeLine && <p className="mt-1 text-[12px] text-slate-500">{officeLine}</p>}</Bubble>;
     }
     // the assistant
     if (m.kind === "urgent") {
@@ -278,7 +330,7 @@ function ChatPanel({ scholarIdNumber, onNavigate, onClose }: ChatLauncherProps &
           {(history ?? []).map(h => (
             <button key={h.id} type="button" onClick={() => void openOld(h.id)} className="w-full rounded-xl border border-[#e6ecf5] bg-white p-3 text-left hover:bg-[#eef3fb]">
               <p className="line-clamp-2 text-[13.5px] font-semibold text-[#062444]">{h.preview || "…"}</p>
-              <p className="text-[11.5px] text-slate-500">{new Date(h.updated_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · {h.messages}</p>
+              <p className="text-[11.5px] text-slate-500">{new Date(h.updated_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · {h.messages}{h.state === "resolved" ? ` · ${t(lang, "stateResolved")}` : h.state !== "assistant" ? ` · ${t(lang, "stateWithStaff")}` : ""}{h.unread && <span className="ml-1.5 rounded-full bg-red-600 px-1.5 py-0.5 text-[10.5px] font-bold text-white">{t(lang, "newReply")}</span>}</p>
             </button>
           ))}
         </div>
@@ -318,19 +370,28 @@ function ChatPanel({ scholarIdNumber, onNavigate, onClose }: ChatLauncherProps &
             <div ref={endRef} />
           </div>
           <div className="shrink-0 border-t border-[#e6ecf5] bg-white p-3">
-            <div className="mb-2 flex flex-wrap gap-1.5">
+            {withStaff && conv && (
+              <p className="mb-2 rounded-lg bg-[#eef3fb] px-3 py-2 text-[12.5px] text-[#062444]">
+                {conv.state === "resolved" ? t(lang, conv.can_reopen ? "resolvedOpen" : "resolvedClosed", { days: String(conv.reopen_days) }) : conv.state === "waiting_scholar" ? t(lang, "staffAnswered") : t(lang, "waitingStaff")}
+              </p>
+            )}
+            {!withStaff && <div className="mb-2 flex flex-wrap gap-1.5">
               <Chip disabled={busy} onClick={() => setShowMenu(true)}>{t(lang, "topics")}</Chip>
               {(["renewal", "sdp", "grades", "consultation"] as StatusKind[]).map(k => <Chip key={k} disabled={busy} onClick={() => showStatus(k)}>{t(lang, `status${k[0].toUpperCase()}${k.slice(1)}`)}</Chip>)}
               <Chip disabled={busy} onClick={() => { setError(""); setView("handover"); }}><UserRound size={13} /> {t(lang, "talkStaff")}</Chip>
-            </div>
+            </div>}
             <div className="mb-2 flex items-center gap-1.5" role="group" aria-label={t(lang, "language")}>
               {(Object.keys(LANG_NAME) as Lang[]).map(l => <button key={l} type="button" aria-pressed={lang === l} onClick={() => void changeLanguage(l)} className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ${lang === l ? "bg-[#062444] text-white" : "bg-[#f1f4f9] text-slate-600"}`}>{LANG_NAME[l]}</button>)}
             </div>
             {error && <p role="alert" className="mb-2 text-[12.5px] text-red-700">{error}</p>}
+            {withStaff && conv?.state === "resolved" && !conv.can_reopen ? (
+              <Chip tone="primary" disabled={busy} onClick={() => void newChat()}><Plus size={13} /> {t(lang, "startNewChat")}</Chip>
+            ) : (
             <form onSubmit={e => { e.preventDefault(); void sendText(); }} className="flex gap-2">
-              <input value={text} onChange={e => setText(e.target.value)} maxLength={500} placeholder={t(lang, "placeholder")} aria-label={t(lang, "placeholder")} className="min-w-0 flex-1 rounded-xl border border-[#062444]/20 px-3.5 py-2.5 text-[14px] outline-none focus:border-[#0088cc]" />
+              <input value={text} onChange={e => setText(e.target.value)} maxLength={500} placeholder={t(lang, withStaff ? "placeholderStaff" : "placeholder")} aria-label={t(lang, withStaff ? "placeholderStaff" : "placeholder")} className="min-w-0 flex-1 rounded-xl border border-[#062444]/20 px-3.5 py-2.5 text-[14px] outline-none focus:border-[#0088cc]" />
               <button type="submit" disabled={busy || !text.trim()} aria-label={t(lang, "send")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#062444] text-white disabled:opacity-50"><Send size={17} /></button>
             </form>
+            )}
           </div>
         </>
       )}

@@ -46,6 +46,8 @@ const STAFF = [
   { username: "demo.storage", first: "TEST", last: "Storage Staff", role: "staff", sead: false, tags: ["storage_tool"], label: "Staff WITH the Storage Tool tag" },
   { username: "demo.storage2", first: "TEST", last: "Storage Staff Two", role: "staff", sead: false, tags: ["storage_tool"], label: "A second staff member WITH the Storage Tool tag" },
   { username: "demo.faq", first: "TEST", last: "FAQ Manager", role: "staff", sead: false, tags: ["faq_admin"], label: "FAQ Manager (scholar chat FAQs)" },
+  { username: "demo.helpdesk", first: "TEST", last: "Helpdesk Staff", role: "staff", sead: false, tags: ["scholar_helpdesk"], label: "Scholar Helpdesk staff (answers scholar chats)" },
+  { username: "demo.helpdesk2", first: "TEST", last: "Helpdesk Staff Two", role: "staff", sead: false, tags: ["scholar_helpdesk"], label: "A second Scholar Helpdesk staff member (for transfers)" },
   { username: "demo.plain", first: "TEST", last: "Plain Staff", role: "staff", sead: false, tags: [], label: "Staff WITHOUT the Storage Tool tag (no special tools)" },
   { username: "demo.monitor", first: "TEST", last: "Activity Monitor", role: "staff", sead: false, tags: [], label: "Staff with NO tools, assigned as monitor of the TEST – Volunteer Drive SDP activity only" },
 ];

@@ -3,6 +3,7 @@
 -- Undoes supabase_migration_faq_manager.sql: removes the FAQ Manager's functions and tables.
 -- IT ERASES everything made with the FAQ Manager: the FAQs and their history, the topics, the ignored / urgent / "talk to staff" word lists, the settings and the change log.
 -- Nothing else in the project is touched. Safe to run twice.
+-- If the scholar chat (Phase 2) or the Scholar Helpdesk (Phase 3) was run, undo them first (undo_helpdesk.sql, then undo_chat_panel.sql); this file stops with an error otherwise.
 -- ─────────────────────────────────────────────────────────────
 begin;
 
