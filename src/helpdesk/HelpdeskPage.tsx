@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, BarChart3, MessagesSquare, Search } from "lucide-react";
+import { AlertTriangle, BarChart3, Info, MessagesSquare, Search } from "lucide-react";
 import * as api from "./helpdeskApi";
 import { QueueList } from "./components/QueueList";
 import { ChatView } from "./components/ChatView";
@@ -28,7 +28,26 @@ export function HelpdeskPage() {
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
   const [view, setView] = useState<"chats" | "reports">("chats");
+  const [infoOpen, setInfoOpen] = useState(false);
+  const infoBox = useRef<HTMLDivElement>(null);
+  const [stickTop, setStickTop] = useState(64);
   const turn = useRef(0);
+
+  // The frozen block sits right under the portal's fixed top bar, whose height changes with the screen size, so it is measured (one pixel of overlap hides any seam).
+  useEffect(() => {
+    const measure = () => { const h = document.querySelector("header")?.getBoundingClientRect().bottom; if (h && h > 0) setStickTop(Math.max(0, Math.floor(h) - 1)); };
+    measure(); window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+
+  // The little "i" next to the title: a click opens the explanation; a click anywhere else, or Escape, closes it.
+  useEffect(() => {
+    if (!infoOpen) return;
+    const away = (e: MouseEvent) => { if (!infoBox.current?.contains(e.target as Node)) setInfoOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setInfoOpen(false); };
+    document.addEventListener("mousedown", away); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+  }, [infoOpen]);
 
   useEffect(() => { const t = setTimeout(() => { setSearch(typed.trim()); setOffset(0); }, 300); return () => clearTimeout(t); }, [typed]);
 
@@ -56,10 +75,20 @@ export function HelpdeskPage() {
 
   return (
     <div className="pb-20">
-      <h1 className="mb-1 flex items-center gap-2 text-xl font-bold text-foreground"><MessagesSquare size={20} /> Scholar Helpdesk</h1>
-      <p className="mb-4 text-sm text-muted-foreground">
-        {full ? "Chats that the assistant forwarded to staff. Answer them here; the scholar sees your answer in their chat." : "You can open and answer the URGENT chats here. Helpdesk staff handle the others."}
-      </p>
+      {/* Frozen while the page scrolls (wider screens): the title, the Chats/Reports switch, the urgent warning and the tabs stay in view. */}
+      <div className="z-30 -mx-4 bg-background px-4 pt-3 md:sticky" style={{ top: stickTop }} data-testid="helpdesk-frozen-top">
+      <div className="mb-3 flex items-center gap-2">
+        <h1 className="flex items-center gap-2 text-xl font-bold text-foreground"><MessagesSquare size={20} /> Scholar Helpdesk</h1>
+        <div className="relative" ref={infoBox}>
+          <button type="button" aria-label="About the Scholar Helpdesk" aria-expanded={infoOpen} aria-controls="helpdesk-info" title="About the Scholar Helpdesk" onClick={() => setInfoOpen(o => !o)}
+            className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"><Info size={16} /></button>
+          {infoOpen && (
+            <div id="helpdesk-info" role="note" className="absolute left-0 top-full z-40 mt-1 w-72 rounded-lg border border-border bg-white p-3 text-[13px] leading-relaxed text-foreground shadow-lg">
+              {full ? "Chats that the assistant forwarded to staff. Answer them here; the scholar sees your answer in their chat." : "You can open and answer the URGENT chats here. Helpdesk staff handle the others."}
+            </div>
+          )}
+        </div>
+      </div>
 
       {full && (
         <div className="mb-4 inline-flex rounded-lg border border-border bg-white p-0.5" role="group" aria-label="Helpdesk view">
@@ -67,8 +96,6 @@ export function HelpdeskPage() {
           <button type="button" aria-pressed={view === "reports"} onClick={() => setView("reports")} className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold ${view === "reports" ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`}><BarChart3 size={14} /> Reports</button>
         </div>
       )}
-
-      {view === "reports" && full && <ReportsPanel />}
 
       {view === "chats" && (<>
       {(counts?.urgent_open ?? 0) > 0 && (
@@ -78,7 +105,7 @@ export function HelpdeskPage() {
         </p>
       )}
 
-      <div className="mb-4 flex w-full gap-1 overflow-x-auto border-b border-border" role="tablist" aria-label="Chats">
+      <div className="flex w-full gap-1 overflow-x-auto border-b border-border" role="tablist" aria-label="Chats">
         {tabs.map(t => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setOffset(0); setSelected(null); }}
             className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-[13.5px] font-bold transition-colors ${tab === t ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
@@ -87,8 +114,13 @@ export function HelpdeskPage() {
           </button>
         ))}
       </div>
+      </>)}
+      </div>
 
-      <div className="grid gap-4 lg:grid-cols-[360px_1fr]">
+      {view === "reports" && full && <ReportsPanel />}
+
+      {view === "chats" && (<>
+      <div className="mt-4 grid gap-4 lg:grid-cols-[360px_1fr]">
         <div className={`${selected ? "hidden lg:block" : ""} space-y-3`}>
           <div className="flex flex-wrap gap-2">
             <div className="relative min-w-0 flex-1"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
