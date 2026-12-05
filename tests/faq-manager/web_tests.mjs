@@ -28,7 +28,7 @@ await test("only an account with the tag can open it: the page check, the render
   assert.ok(L.canUseFaqManager({ tags: ["faq_admin"] }) && !L.canUseFaqManager({ tags: ["scholar_counseling"] }) && !L.canUseFaqManager({ tags: [] }));
   assert.ok(app.includes('case "faqManager": return canUseFaqManager(user);') && app.includes('canUseFaqManager(currentUser) && ('));
   assert.ok(side.includes("canUseFaqManager(user) && (") && side.includes("|| canUseFaqManager(user)") && side.includes('setPage("faqManager")'));
-  assert.ok(app.includes('| "faqManager";') && app.includes('"storageTool", "faqManager"]'));
+  assert.ok(app.includes('| "faqManager"') && app.includes('"storageTool", "faqManager"'));
 });
 await test("the screen has its seven tabs and every call goes to a function of the database that checks the tag", () => {
   for (const t of ["FAQs", "Topics", "Test the search", "Import / Export", "Settings", "Word lists", "Activity"]) assert.ok(page.includes(`label: "${t}"`), t);

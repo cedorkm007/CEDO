@@ -114,6 +114,11 @@ export const STAFF_TOOL_TAGS: StaffToolTag[] = [
     description: "Writes and keeps the answers (FAQs) that scholars get in the portal chat: topics, FAQs in English, Filipino and Bisaya, keywords, search testing, import/export, and the chat's settings and word lists. Cannot see any scholar's conversation.",
   },
   {
+    key: "scholar_helpdesk",
+    label: "Scholar Helpdesk",
+    description: "Answers the chats that the scholars' assistant forwards to staff: queue, replies, internal notes, hand-over to a colleague, quick replies. Sees a scholar's details only for a chat that was forwarded. Cannot edit FAQs.",
+  },
+  {
     key: "scholar_renewal_evaluator",
     label: "Scholar Renewal Evaluator",
     description: "Opens renewal windows, reviews renewal applications, accepts or declines late ones, confirms every renewal, and decides INC cases after the deadline.",

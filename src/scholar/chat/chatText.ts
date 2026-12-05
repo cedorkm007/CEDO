@@ -79,6 +79,18 @@ const EN: Dict = {
   statusLoadFail: "I could not load this right now. Please try again in a moment.",
   historyHint: "Your chats are saved so you can come back to them.",
   today: "Today",
+  forwardedNote: "Your chat was sent to a CEDO staff member.",
+  resolvedNote: "This chat was marked as resolved. You can still write here for {days} days if you need more help.",
+  staffName: "CEDO staff",
+  waitingStaff: "Your chat is with CEDO staff. We will tell you in the bell when they answer. You can leave this window.",
+  staffAnswered: "Staff answered you. Write back here if you need more.",
+  resolvedClosed: "This chat was closed more than {days} days ago. Start a new chat if you need help.",
+  resolvedOpen: "This chat is resolved. Write here within {days} days if you need more help.",
+  placeholderStaff: "Write to the staff…",
+  newReply: "New answer from staff",
+  stateWithStaff: "With staff",
+  stateResolved: "Resolved",
+  startNewChat: "Start a new chat",
 };
 
 const FIL: Dict = {
@@ -157,6 +169,18 @@ const FIL: Dict = {
   statusLoadFail: "Hindi ko ito ma-load ngayon. Pakisubukan muli mamaya.",
   historyHint: "Naka-save ang mga chat mo para mabalikan mo.",
   today: "Ngayon",
+  forwardedNote: "Naipadala ang chat mo sa isang staff ng CEDO.",
+  resolvedNote: "Minarkahang tapos na ang chat na ito. Maaari ka pa ring sumulat dito sa loob ng {days} araw kung kailangan mo pa ng tulong.",
+  staffName: "Staff ng CEDO",
+  waitingStaff: "Nasa staff ng CEDO ang chat mo. Aabisuhan ka namin sa bell kapag sumagot sila. Maaari mong isara ang window na ito.",
+  staffAnswered: "Sumagot na ang staff. Sumulat ulit dito kung may kailangan ka pa.",
+  resolvedClosed: "Sarado na ang chat na ito nang higit sa {days} araw. Magsimula ng bagong chat kung kailangan mo ng tulong.",
+  resolvedOpen: "Tapos na ang chat na ito. Sumulat dito sa loob ng {days} araw kung kailangan mo pa ng tulong.",
+  placeholderStaff: "Sumulat sa staff…",
+  newReply: "May bagong sagot mula sa staff",
+  stateWithStaff: "Nasa staff",
+  stateResolved: "Tapos na",
+  startNewChat: "Magsimula ng bagong chat",
 };
 
 const CEB: Dict = {
@@ -235,6 +259,18 @@ const CEB: Dict = {
   statusLoadFail: "Dili nako ma-load kini karon. Palihog sulayi pag-usab unya.",
   historyHint: "Naka-save ang imong mga chat aron imong mabalikan.",
   today: "Karon",
+  forwardedNote: "Gipadala ang imong chat sa usa ka CEDO staff.",
+  resolvedNote: "Gimarkahan nga human na kini nga chat. Pwede ka pa mosulat dinhi sulod sa {days} ka adlaw kung kinahanglan pa nimo og tabang.",
+  staffName: "CEDO staff",
+  waitingStaff: "Naa sa CEDO staff ang imong chat. Pahibaw-on ka namo sa bell kung motubag sila. Pwede nimo isira kini nga window.",
+  staffAnswered: "Mitubag na ang staff. Sulat pag-usab dinhi kung naa kay kinahanglan pa.",
+  resolvedClosed: "Gisirhan na kini nga chat sobra sa {days} ka adlaw. Pagsugod og bag-ong chat kung kinahanglan nimo og tabang.",
+  resolvedOpen: "Human na kini nga chat. Sulat dinhi sulod sa {days} ka adlaw kung kinahanglan pa nimo og tabang.",
+  placeholderStaff: "Sulat sa staff…",
+  newReply: "Bag-ong tubag gikan sa staff",
+  stateWithStaff: "Naa sa staff",
+  stateResolved: "Human na",
+  startNewChat: "Pagsugod og bag-ong chat",
 };
 
 const DICT: Record<Lang, Dict> = { en: EN, fil: FIL, ceb: CEB };

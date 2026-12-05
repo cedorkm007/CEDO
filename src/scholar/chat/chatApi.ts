@@ -6,6 +6,8 @@ export type Answer<T> = { ok: true; data: T } | { ok: false; error: string };
 
 export interface ChatMessage {
   id: string;
+  /** The running number of the message in the database: the order of the chat, and what "new messages since" counts from. */
+  seq: number;
   sender: "scholar" | "assistant" | "staff" | "system";
   kind: "text" | "menu" | "faq" | "status" | "handover" | "urgent" | "note";
   body: string;
@@ -17,11 +19,16 @@ export interface Office { open: boolean; next_open: string; open_time: string; c
 export interface ChatStart {
   language: Lang; privacy_accepted: boolean; greeting: string; urgent_message: string; privacy_notice: string; office: Office;
   topics: ChatTopic[];
-  conversation: { id: string; state: string; urgent: boolean; created_at: string; updated_at: string } | null;
+  conversation: ChatConversation | null;
   messages: ChatMessage[];
 }
-export interface ChatReply { conversation_id: string; messages: ChatMessage[] }
-export interface ChatListItem { id: string; updated_at: string; urgent: boolean; preview: string; messages: number }
+/** assistant: the menu and the FAQs answer; waiting_staff / assigned / waiting_scholar: the chat is with staff; resolved: staff closed it (the scholar may re-open it for a few days). */
+export type ChatState = "assistant" | "waiting_staff" | "assigned" | "waiting_scholar" | "resolved";
+export interface ChatConversation { id: string; state: ChatState; urgent: boolean; created_at: string; updated_at: string; can_reopen: boolean; reopen_days: number }
+export interface ChatReply { conversation_id: string; messages: ChatMessage[]; conversation?: ChatConversation }
+export interface ChatPoll { conversation: ChatConversation; messages: ChatMessage[] }
+export interface ChatUnread { count: number; conversation_id: string | null }
+export interface ChatListItem { id: string; updated_at: string; urgent: boolean; preview: string; messages: number; state: ChatState; unread: boolean }
 
 const friendly = (message: string): string =>
   /failed to fetch|network|load failed/i.test(message) ? "Couldn't reach the server. Check your connection and try again."
@@ -36,6 +43,10 @@ async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<Answe
 
 export const chatStart = (conversation?: string | null) => rpc<ChatStart>("chat_start", { p_conversation: conversation ?? null });
 export const chatList = () => rpc<ChatListItem[]>("chat_list");
+/** The new messages of a chat that is open with staff (the panel asks every few seconds while it is open). */
+export const chatPoll = (conversation: string, afterSeq: number) => rpc<ChatPoll>("chat_poll", { p_conversation: conversation, p_after: afterSeq });
+/** Is there an answer from staff the scholar has not read (for the dot on the chat button)? */
+export const chatUnread = () => rpc<ChatUnread>("chat_unread");
 export const chatSetPrefs = (language: Lang, accept: boolean) => rpc<null>("chat_set_prefs", { p_language: language, p_accept: accept });
 export const chatNew = () => rpc<string>("chat_new");
 export const chatPickTopic = (conversation: string | null, topic: string, language: Lang) => rpc<ChatReply>("chat_pick_topic", { p_conversation: conversation, p_topic: topic, p_language: language });

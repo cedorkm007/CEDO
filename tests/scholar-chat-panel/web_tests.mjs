@@ -86,7 +86,7 @@ await test("the chat button is mounted on the scholar portal with the signed-in 
 });
 await test("every call goes to a chat_* function of the database (no direct table access) and answers are never injected as HTML", () => {
   const calls = [...api.matchAll(/rpc<[^>]*>\("(chat_[a-z_]+)"/g)].map(m => m[1]);
-  assert.equal(new Set(calls).size, 10, calls.join());
+  assert.equal(new Set(calls).size, 12, calls.join());
   assert.ok(!/\.from\(/.test(api) && !/\.from\(/.test(panel));
   assert.ok(!panel.includes("dangerouslySetInnerHTML") && !panel.includes("innerHTML"));
 });
