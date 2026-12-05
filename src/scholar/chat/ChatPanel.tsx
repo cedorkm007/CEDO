@@ -3,7 +3,7 @@
 // "Talk to a staff member" sends the chat to the Scholar Helpdesk; from then on the scholar's messages go to staff, the panel asks for staff answers every few seconds while it is open,
 // and a dot on the chat button says an answer is waiting. Everything said is saved, so the chat can be picked up again.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeft, ExternalLink, History, Loader2, MessageCircle, Plus, Send, UserRound, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ExternalLink, History, Loader2, MessageCircle, Plus, Send, UserRound, Users, X } from "lucide-react";
 import { parseAnswer } from "@/faqmanager/faqLogic";
 import { FaqIcon } from "@/faqmanager/components/FaqIcon";
 import * as api from "./chatApi";
@@ -12,6 +12,7 @@ import { useLiveReload } from "@/lib/liveUpdates";
 import { LANG_NAME, t, topicName } from "./chatText";
 import { loadStatus, type StatusCard } from "./chatStatus";
 import { mergeMessages } from "./chatLogic";
+import { GroupList, GroupThread } from "./GroupChat";
 
 const NAVY = "#062444";
 const pstr = (m: ChatMessage, k: string): string => (typeof m.payload[k] === "string" ? (m.payload[k] as string) : "");
@@ -68,13 +69,17 @@ export interface ChatLauncherProps {
 export function ChatLauncher(props: ChatLauncherProps) {
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState<{ count: number; conversation_id: string | null }>({ count: 0, conversation_id: null });
+  const [groupUnread, setGroupUnread] = useState<api.GroupUnread>({ count: 0, group_id: null });   // chats that staff started (individual or group)
   const [startWith, setStartWith] = useState<string | null>(null);
+  const [startGroups, setStartGroups] = useState(false);
   const off = useRef(false);        // the chat's database part is not installed: stop asking
   const refresh = useCallback(async () => {
     if (off.current) return;
     const r = await api.chatUnread();
     if (r.ok === false) { if (/not set up/i.test(r.error)) off.current = true; return; }
     setUnread(r.data);
+    const g = await api.chatGroupUnread();                               // an older database without the staff chats just answers with an error: nothing to show
+    setGroupUnread(g.ok ? g.data : { count: 0, group_id: null });
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);                      // once when the portal opens
   useLiveReload(() => { if (!open) void refresh(); });                  // and whenever the portal's change code moves: a staff answer rings the bell, which moves it
@@ -85,23 +90,24 @@ export function ChatLauncher(props: ChatLauncherProps) {
     window.history.replaceState(window.history.state, "", url.toString());
     setStartWith(null); setOpen(true);
   }, []);
-  const openPanel = () => { setStartWith(unread.count > 0 ? unread.conversation_id : null); setOpen(true); };
-  const closePanel = () => { setOpen(false); setUnread({ count: 0, conversation_id: null }); void refresh(); };
+  const openPanel = () => { setStartWith(unread.count > 0 ? unread.conversation_id : null); setStartGroups(unread.count === 0 && groupUnread.count > 0); setOpen(true); };
+  const closePanel = () => { setOpen(false); setUnread({ count: 0, conversation_id: null }); setGroupUnread({ count: 0, group_id: null }); void refresh(); };
+  const total = unread.count + groupUnread.count;
   return (
     <>
       {!open && (
-        <button type="button" onClick={openPanel} aria-label={unread.count > 0 ? `${t("en", "open")} — ${t("en", "newReply")}` : t("en", "open")} data-testid="chat-open"
+        <button type="button" onClick={openPanel} aria-label={total > 0 ? `${t("en", "open")} — ${t("en", "newReply")}` : t("en", "open")} data-testid="chat-open"
           className="fixed bottom-20 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#F3BC00] text-[#062444] shadow-xl transition hover:scale-105 md:bottom-6 md:right-6">
           <MessageCircle size={26} />
-          {unread.count > 0 && <span data-testid="chat-unread" className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-bold text-white ring-2 ring-white">{unread.count}</span>}
+          {total > 0 && <span data-testid="chat-unread" className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-bold text-white ring-2 ring-white">{total}</span>}
         </button>
       )}
-      {open && <ChatPanel {...props} initialConversation={startWith} onClose={closePanel} />}
+      {open && <ChatPanel {...props} initialConversation={startWith} initialGroups={startGroups} groupUnread={groupUnread.count} onClose={closePanel} />}
     </>
   );
 }
 
-function ChatPanel({ scholarIdNumber, onNavigate, onClose, initialConversation }: ChatLauncherProps & { onClose: () => void; initialConversation?: string | null }) {
+function ChatPanel({ scholarIdNumber, onNavigate, onClose, initialConversation, initialGroups, groupUnread }: ChatLauncherProps & { onClose: () => void; initialConversation?: string | null; initialGroups?: boolean; groupUnread?: number }) {
   const [start, setStart] = useState<ChatStart | null>(null);
   const [loadError, setLoadError] = useState("");
   const [lang, setLang] = useState<Lang>("en");
@@ -109,7 +115,8 @@ function ChatPanel({ scholarIdNumber, onNavigate, onClose, initialConversation }
   const [convId, setConvId] = useState<string | null>(null);
   const [conv, setConv] = useState<ChatConversation | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [view, setView] = useState<"chat" | "handover" | "history">("chat");
+  const [view, setView] = useState<"chat" | "handover" | "history" | "groups" | "group">(initialGroups ? "groups" : "chat");
+  const [groupId, setGroupId] = useState<string | null>(null);
   const [showMenu, setShowMenu] = useState(true);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -298,10 +305,11 @@ function ChatPanel({ scholarIdNumber, onNavigate, onClose, initialConversation }
     <div role="dialog" aria-modal="false" aria-label={t(lang, "title")} data-testid="chat-panel"
       className="fixed inset-0 z-50 flex flex-col bg-[#F5F7FA] md:inset-auto md:bottom-6 md:right-6 md:h-[640px] md:max-h-[calc(100vh-3rem)] md:w-[410px] md:overflow-hidden md:rounded-2xl md:shadow-2xl md:ring-1 md:ring-black/10">
       <header className="flex shrink-0 items-center gap-2 px-4 py-3 text-white" style={{ background: `linear-gradient(135deg, ${NAVY}, #0a3a6b)` }}>
-        {view !== "chat" ? <button type="button" onClick={() => setView("chat")} aria-label={t(lang, "back")} className="rounded p-1 hover:bg-white/10"><ArrowLeft size={18} /></button> : <MessageCircle size={20} className="text-[#F3BC00]" />}
+        {view !== "chat" ? <button type="button" onClick={() => setView(view === "group" ? "groups" : "chat")} aria-label={t(lang, "back")} className="rounded p-1 hover:bg-white/10"><ArrowLeft size={18} /></button> : <MessageCircle size={20} className="text-[#F3BC00]" />}
         <div className="min-w-0 flex-1"><p className="truncate text-[14.5px] font-bold">{t(lang, "title")}</p><p className="truncate text-[11.5px] text-white/70">{t(lang, "subtitle")}</p></div>
-        {accepted && view === "chat" && (<>
+        {accepted && (view === "chat") && (<>
           <button type="button" onClick={() => void newChat()} disabled={busy} aria-label={t(lang, "newChat")} title={t(lang, "newChat")} className="rounded p-1.5 hover:bg-white/10"><Plus size={18} /></button>
+          <button type="button" onClick={() => setView("groups")} aria-label={t(lang, "groupsTitle")} title={t(lang, "groupsTitle")} data-testid="chat-groups" className="relative rounded p-1.5 hover:bg-white/10"><Users size={18} />{(groupUnread ?? 0) > 0 && <span className="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-[#0a3a6b]" />}</button>
           <button type="button" onClick={() => void openHistory()} aria-label={t(lang, "earlier")} title={t(lang, "earlier")} className="rounded p-1.5 hover:bg-white/10"><History size={18} /></button>
         </>)}
         <button type="button" onClick={onClose} aria-label={t(lang, "close")} className="rounded p-1.5 hover:bg-white/10"><X size={18} /></button>
@@ -321,6 +329,9 @@ function ChatPanel({ scholarIdNumber, onNavigate, onClose, initialConversation }
           <button type="button" disabled={busy} onClick={() => void accept()} className="w-full rounded-xl bg-[#F3BC00] px-4 py-3 text-[14px] font-extrabold text-[#062444] hover:bg-[#e0ac00] disabled:opacity-60">{t(lang, "privacyOk")}</button>
         </div>
       )}
+
+      {start && accepted && view === "groups" && <GroupList lang={lang} onOpen={id => { setGroupId(id); setView("group"); }} />}
+      {start && accepted && view === "group" && groupId && <GroupThread lang={lang} id={groupId} onLeft={() => setView("groups")} />}
 
       {start && accepted && view === "history" && (
         <div className="flex-1 space-y-2 overflow-y-auto p-4">

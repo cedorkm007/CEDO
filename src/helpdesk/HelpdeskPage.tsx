@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, BarChart3, Info, MessagesSquare, Search } from "lucide-react";
+import { AlertTriangle, BarChart3, Info, MessagesSquare, Plus, Search, Users } from "lucide-react";
 import * as api from "./helpdeskApi";
 import { QueueList } from "./components/QueueList";
 import { ChatView } from "./components/ChatView";
 import { ReportsPanel } from "./components/ReportsPanel";
-import { ErrorLine, inputAuto, inputClass } from "@/faqmanager/components/faqUi";
+import { NewChatModal } from "./components/NewChatModal";
+import { OutreachPanel } from "./components/OutreachPanel";
+import { Btn, ErrorLine, inputAuto, inputClass } from "@/faqmanager/components/faqUi";
 import { TAB_LABEL, TAB_ORDER, type ListTab } from "./helpdeskLogic";
 
 const PAGE_SIZE = 25;
@@ -27,7 +29,10 @@ export function HelpdeskPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
-  const [view, setView] = useState<"chats" | "reports">("chats");
+  const [view, setView] = useState<"chats" | "outreach" | "reports">("chats");
+  const [newChat, setNewChat] = useState(false);
+  const [outreachSelected, setOutreachSelected] = useState<string | null>(null);
+  const [outreachKey, setOutreachKey] = useState(0);
   const [infoOpen, setInfoOpen] = useState(false);
   const infoBox = useRef<HTMLDivElement>(null);
   const [stickTop, setStickTop] = useState(64);
@@ -71,7 +76,7 @@ export function HelpdeskPage() {
   const badge = (t: ListTab) => (t === "new" ? counts?.new : t === "mine" ? counts?.mine : t === "waiting" ? counts?.waiting : 0) || 0;
   const rows = list?.rows ?? [];
   const total = list?.total ?? 0;
-  useEffect(() => { if (!full && view === "reports") setView("chats"); }, [full, view]);
+  useEffect(() => { if (!full && view !== "chats") setView("chats"); }, [full, view]);
 
   return (
     <div className="pb-20">
@@ -88,11 +93,13 @@ export function HelpdeskPage() {
             </div>
           )}
         </div>
+        {full && <Btn small className="ml-auto" onClick={() => setNewChat(true)}><Plus size={14} /> New chat</Btn>}
       </div>
 
       {full && (
         <div className="mb-4 inline-flex rounded-lg border border-border bg-white p-0.5" role="group" aria-label="Helpdesk view">
           <button type="button" aria-pressed={view === "chats"} onClick={() => setView("chats")} className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold ${view === "chats" ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`}><MessagesSquare size={14} /> Chats</button>
+          <button type="button" aria-pressed={view === "outreach"} onClick={() => setView("outreach")} className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold ${view === "outreach" ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`}><Users size={14} /> Staff chats</button>
           <button type="button" aria-pressed={view === "reports"} onClick={() => setView("reports")} className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold ${view === "reports" ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`}><BarChart3 size={14} /> Reports</button>
         </div>
       )}
@@ -118,6 +125,8 @@ export function HelpdeskPage() {
       </div>
 
       {view === "reports" && full && <ReportsPanel />}
+
+      {view === "outreach" && full && <OutreachPanel selected={outreachSelected} onSelect={setOutreachSelected} refreshKey={outreachKey} />}
 
       {view === "chats" && (<>
       <div className="mt-4 grid gap-4 lg:grid-cols-[360px_1fr]">
@@ -148,6 +157,7 @@ export function HelpdeskPage() {
         </div>
       </div>
       </>)}
+      {newChat && full && <NewChatModal onClose={() => setNewChat(false)} onCreated={id => { setNewChat(false); setView("outreach"); setOutreachSelected(id); setOutreachKey(k => k + 1); }} />}
     </div>
   );
 }

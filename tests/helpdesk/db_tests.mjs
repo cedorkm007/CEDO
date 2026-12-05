@@ -197,7 +197,7 @@ await q("update faq_settings set urgent_message = 'I''m really sorry you are goi
 // 20. undo
 await db.exec(read("undo_chat_reports.sql")); await db.exec(read(UNDO)); await db.exec(read(UNDO));
 const tablesLeft = (await q("select count(*)::int n from information_schema.tables where table_name in ('helpdesk_notes','helpdesk_transfers','helpdesk_quick_replies')"))[0].n;
-const fnsLeft = (await q("select count(*)::int n from pg_proc where proname like 'hd\\_%' or proname like '\\_hd\\_%' or proname in ('is_scholar_helpdesk','chat_poll','chat_unread','helpdesk_purge_old')"))[0].n;
+const fnsLeft = (await q("select count(*)::int n from pg_proc where (proname like 'hd\\_%' and proname not like 'hd\\_group%' and proname not in ('hd_groups', 'hd_scholar_find', 'hd_individual_create')) or proname like '\\_hd\\_%' or proname in ('is_scholar_helpdesk','chat_poll','chat_unread','helpdesk_purge_old')"))[0].n;
 check("20 the undo removes the Helpdesk functions, notes, transfers and quick replies (twice is fine) and keeps the chat messages",
   tablesLeft === 0 && fnsLeft === 0 && (await q("select count(*)::int n from helpdesk_messages"))[0].n > 5 && (await q("select count(*)::int n from notifications where type = 'helpdesk'"))[0].n === 0);
 check("20b the push texts and the urgent message are back to the earlier wording", !/helpdesk/.test((await q("select pg_get_functiondef('public._push_enqueue_scholar()'::regprocedure) d"))[0].d) && !/helpdesk/.test((await q("select pg_get_functiondef('public._push_enqueue_staff()'::regprocedure) d"))[0].d) &&

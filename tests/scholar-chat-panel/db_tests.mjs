@@ -160,7 +160,7 @@ check("13 FAQ Manager staff can still use their tool and cannot call the chat", 
 // 14. undo
 await db.exec(read(UNDO)); await db.exec(read(UNDO));
 check("14a the undo puts back the standard urgent message of the FAQ Manager", /also sending your message to CEDO staff/.test((await q("select urgent_message from faq_settings"))[0].urgent_message));
-const left = await q("select count(*)::int n from information_schema.tables where table_name in ('helpdesk_messages','helpdesk_conversations','helpdesk_scholar_prefs','faq_feedback')"), fns = await q("select count(*)::int n from pg_proc where proname like 'chat\\_%' or proname like '\\_chat\\_%'");
+const left = await q("select count(*)::int n from information_schema.tables where table_name in ('helpdesk_messages','helpdesk_conversations','helpdesk_scholar_prefs','faq_feedback')"), fns = await q("select count(*)::int n from pg_proc where (proname like 'chat\\_%' and proname not like 'chat\\_group%') or proname like '\\_chat\\_%'");
 check("14 the undo removes the chat tables and functions (twice is fine) and leaves the FAQ Manager alone", left[0].n === 0 && fns[0].n === 0 && (await admin("faq_admin_overview")).ok && (await q("select count(*)::int n from faq_items"))[0].n >= 4);
 await db.exec(read(FILE));
 check("14b after an undo the file can be run again", (await chat(S1, "chat_start")).ok);
