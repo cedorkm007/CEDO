@@ -20,7 +20,7 @@ async function as(uid, fn, role = "authenticated") {
 }
 const attempt = async (uid, sql, params = [], role = "authenticated") => { try { return { ok: true, rows: await as(uid, async tx => (await tx.query(sql, params)).rows, role) }; } catch (e) { return { ok: false, msg: String(e.message) }; } };
 // This file tests Phase 1 on its own: the database was built with every migration file, so the chat (Phase 2) and the Helpdesk (Phase 3) are undone first.
-await db.exec(read("undo_helpdesk.sql")); await db.exec(read("undo_chat_panel.sql"));
+await db.exec(read("undo_chat_reports.sql")); await db.exec(read("undo_helpdesk.sql")); await db.exec(read("undo_chat_panel.sql"));
 await db.exec(read(FILE)); await db.exec(read(FILE));      // twice: safe
 const FAQ = seedId("staff:demo.faq"), PLAIN = seedId("staff:demo.plain");
 const call = async (uid, fn, ...args) => {

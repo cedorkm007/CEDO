@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, MessagesSquare, Search } from "lucide-react";
+import { AlertTriangle, BarChart3, MessagesSquare, Search } from "lucide-react";
 import * as api from "./helpdeskApi";
 import { QueueList } from "./components/QueueList";
 import { ChatView } from "./components/ChatView";
+import { ReportsPanel } from "./components/ReportsPanel";
 import { ErrorLine, inputAuto, inputClass } from "@/faqmanager/components/faqUi";
 import { TAB_LABEL, TAB_ORDER, type ListTab } from "./helpdeskLogic";
 
@@ -26,6 +27,7 @@ export function HelpdeskPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
+  const [view, setView] = useState<"chats" | "reports">("chats");
   const turn = useRef(0);
 
   useEffect(() => { const t = setTimeout(() => { setSearch(typed.trim()); setOffset(0); }, 300); return () => clearTimeout(t); }, [typed]);
@@ -50,6 +52,7 @@ export function HelpdeskPage() {
   const badge = (t: ListTab) => (t === "new" ? counts?.new : t === "mine" ? counts?.mine : t === "waiting" ? counts?.waiting : 0) || 0;
   const rows = list?.rows ?? [];
   const total = list?.total ?? 0;
+  useEffect(() => { if (!full && view === "reports") setView("chats"); }, [full, view]);
 
   return (
     <div className="pb-20">
@@ -58,6 +61,16 @@ export function HelpdeskPage() {
         {full ? "Chats that the assistant forwarded to staff. Answer them here; the scholar sees your answer in their chat." : "You can open and answer the URGENT chats here. Helpdesk staff handle the others."}
       </p>
 
+      {full && (
+        <div className="mb-4 inline-flex rounded-lg border border-border bg-white p-0.5" role="group" aria-label="Helpdesk view">
+          <button type="button" aria-pressed={view === "chats"} onClick={() => setView("chats")} className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold ${view === "chats" ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`}><MessagesSquare size={14} /> Chats</button>
+          <button type="button" aria-pressed={view === "reports"} onClick={() => setView("reports")} className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold ${view === "reports" ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`}><BarChart3 size={14} /> Reports</button>
+        </div>
+      )}
+
+      {view === "reports" && full && <ReportsPanel />}
+
+      {view === "chats" && (<>
       {(counts?.urgent_open ?? 0) > 0 && (
         <p role="alert" className="mb-4 flex items-center gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-[13px] font-semibold text-red-800">
           <AlertTriangle size={15} /> {counts?.urgent_open} urgent chat{counts?.urgent_open === 1 ? "" : "s"} still open.
@@ -102,6 +115,7 @@ export function HelpdeskPage() {
             : <p className="rounded-xl border border-dashed border-border px-4 py-16 text-center text-[13px] text-muted-foreground">Choose a chat on the left to read it.</p>}
         </div>
       </div>
+      </>)}
     </div>
   );
 }

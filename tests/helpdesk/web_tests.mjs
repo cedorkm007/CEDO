@@ -45,7 +45,7 @@ await test("the page, the sidebar item, the staff bell and the page address all 
 });
 await test("every call goes to a hd_* function of the database (which checks the tag again); no direct table access", () => {
   const calls = [...api.matchAll(/rpc(?:<[^>]*>)?\("(hd_[a-z_]+)"/g)].map(m => m[1]);
-  assert.equal(new Set(calls).size, 13, calls.join());
+  assert.equal(new Set(calls).size, 16, calls.join());
   assert.ok(!/\.from\(/.test(api) && !/\.from\(/.test(page) && !/\.from\(/.test(view));
   assert.ok(!view.includes("dangerouslySetInnerHTML") && !page.includes("dangerouslySetInnerHTML"));
 });
