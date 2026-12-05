@@ -41,7 +41,7 @@ await test("the page, the sidebar item, the staff bell and the page address all 
   assert.ok(app.includes('case "scholarHelpdesk": return canUseHelpdesk(user);') && app.includes('| "scholarHelpdesk";') && app.includes('"faqManager", "scholarHelpdesk"]'));
   assert.ok(app.includes('<KeepAlivePane active={page==="scholarHelpdesk"}') && app.includes("<HelpdeskPage/>"));
   assert.ok(side.includes('setPage("scholarHelpdesk")') && side.includes("|| canUseHelpdesk(user)") && side.includes("Scholar Helpdesk"));
-  assert.ok(app.includes('| "storage" | "helpdesk";') && app.includes('onOpenPage("scholarHelpdesk")') && app.includes('n.type === "helpdesk"'));
+  assert.ok(app.includes('| "storage" | "helpdesk" | "faq_review";') && app.includes('onOpenPage("scholarHelpdesk")') && app.includes('n.type === "helpdesk"'));
 });
 await test("every call goes to a hd_* function of the database (which checks the tag again); no direct table access", () => {
   const calls = [...api.matchAll(/rpc(?:<[^>]*>)?\("(hd_[a-z_]+)"/g)].map(m => m[1]);

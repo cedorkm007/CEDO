@@ -72,3 +72,5 @@ export const drafts = (status: "new" | "used" | "dismissed" | "all") => rpc<Draf
 /** Makes a DRAFT FAQ from the request (never published here) and returns its id. */
 export const draftUse = (id: string) => rpc<string>("faq_admin_draft_use", { p_id: id });
 export const draftDismiss = (id: string) => rpc("faq_admin_draft_dismiss", { p_id: id });
+/** Called when an FAQ editor signs in: adds a bell reminder if FAQs need a review (at most one a week). See supabase_migration_faq_review_reminder.sql. */
+export const reviewRemind = () => rpc<number>("faq_review_remind");
