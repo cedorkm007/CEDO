@@ -2,7 +2,6 @@
 // Run:  node tests/sdp-checklist-exclude-reconsidered/db_tests.mjs
 import { buildDb } from "../../localdemo/build.mjs";
 import { seedDb, seedId } from "../../localdemo/seed.mjs";
-import { build } from "esbuild";
 import fs from "node:fs";
 
 let passed = 0, failed = 0;
@@ -75,25 +74,7 @@ const after = await page("not_complied_no_recon"), fnGone = (await q("select to_
 check("7 after the undo the filter and the count are gone, the others are as before, and nothing about the reconsiderations changed",
   !after.ok && /Unknown filter/.test(after.msg) && fnGone === null && (await snapshot()) === before && Number((await q("select count(*)::int n from sdp_reconsideration_debts"))[0].n) === 3, after.msg);
 
-// ── the website's words and answers ──
-const standIn = {
-  name: "stand-in",
-  setup(b) {
-    b.onResolve({ filter: /^@\/lib\/supabase$/ }, () => ({ path: "db", namespace: "stand-in" }));
-    b.onLoad({ filter: /.*/, namespace: "stand-in" }, () => ({ contents: "export const supabase = { rpc: (fn, args) => globalThis.__rpc(fn, args) };", loader: "js" }));
-  },
-};
-const bundle = await build({ stdin: { contents: 'export * from "./src/lib/sdpChecklistExport"; export { fetchSdpNotCompliedRecon } from "./src/sead/sdpMonitorApi";', resolveDir: process.cwd(), loader: "ts" }, bundle: true, format: "esm", platform: "node", write: false, plugins: [standIn], alias: { "@": "./src" }, define: { "import.meta.env": "{}" }, logLevel: "silent" });
-const X = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString("base64")}`);
-check("8 the downloaded file says the reconsidered scholars were left out, and has a clear file name",
-  X.checklistFilterSummary({ semester: "1st Semester 2031-2032", filter: "not_complied_no_recon", yearLevel: "", search: "" }) === "Semester: 1st Semester 2031-2032 | SDP result: Not complied, without SDP-reconsidered scholars | Year level: All"
-  && X.checklistFilePrefix("2031-2032", "1st Semester", "not_complied_no_recon") === "SDP_Checklist_2031-2032_1st_Semester_Not_complied_without_SDP-reconsidered_scholars");
-
-globalThis.__rpc = async () => ({ data: [{ reconsidered_before: "2", others: "7" }], error: null });
-const got = await X.fetchSdpNotCompliedRecon({ schoolYear: Y, semester: SEM });
-globalThis.__rpc = async () => ({ data: null, error: { code: "PGRST202", message: "Could not find the function" } });
-const missing = await X.fetchSdpNotCompliedRecon({ schoolYear: Y, semester: SEM });
-check("9 the website offers the choice only when the database gives an answer (not before the SQL is run)", got?.reconsideredBefore === 2 && got?.others === 7 && missing === null);
+// (the website's box moved to Complied: see tests/sdp-checklist-exclude-from-complied)
 
 console.log(`\n${passed} passed${failed ? `, ${failed} FAILED` : ""}`);
 process.exit(failed ? 1 : 0);
