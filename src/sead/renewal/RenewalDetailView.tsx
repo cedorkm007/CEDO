@@ -15,6 +15,7 @@ import { RenewalCsrSection } from "./RenewalCsrSection";
 import { confirmDivisionHeadDecision, fetchDivisionHeadStatus, sendToDivisionHead, type DivisionHeadStatus } from "../divisionHeadApi";
 import { allowResubmission, approveEndorsement, fetchTerminationSignatories, returnEndorsement, type TerminationSignatory } from "../consultRenewalApi";
 import { ConsultationTypeEditor } from "../appointments/ConsultationTypeEditor";
+import { ConsultationStaffEditor } from "../appointments/ConsultationStaffEditor";
 import { downloadRenewalRemovalForm } from "@/lib/removalFormApi";
 import { statusLine } from "@/lib/academicScreen";
 import { fetchStatusOf, type ScholarStatusInfo } from "../academicScreenApi";
@@ -187,7 +188,8 @@ export function RenewalDetailView({ recordId, canAct, canReviewDocuments = false
 
       {(detail.nextConsultation || detail.appointments.length > 0 || r.consultationRequired) && (
         <Section title="Consultation appointments">
-          <div className="mb-2"><ConsultationTypeEditor recordId={recordId} /></div>
+          <div className="mb-2"><ConsultationTypeEditor key={`type-${detail.nextConsultation?.staff ?? ""}`} recordId={recordId} /></div>
+          {canAct && <div className="mb-2"><ConsultationStaffEditor recordId={recordId} onChanged={() => void load()} /></div>}
           {detail.nextConsultation ? <p><strong>Booked:</strong> {formatSlot(detail.nextConsultation.startsAt)} with {detail.nextConsultation.staff}.</p>
             : <p>{r.consultationDoneAt ? <>Consultation done on {formatDay(r.consultationDoneAt)}.</> : <>No consultation is booked yet{r.noShow ? " (the scholar missed the last one)" : ""}.</>}</p>}
           {detail.appointments.length > 0 && (

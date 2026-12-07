@@ -138,14 +138,17 @@ function MoreMenu({ items, p, label }: { items: NeededAction[]; p: ActionProps; 
   );
 }
 
+/** The booking button of a row: refer (nothing booked) or change the staff (booked). Never both. */
+const isBookingAction = (a: NeededAction): boolean => a.key === "refer_booking" || a.key === "change_staff";
+
 /** The Actions column: slot 1 "Decide SDP" (solid), slot 2 "Approve grades" (outline), then "⋮". A slot with no action stays EMPTY so the buttons line up in every row. */
 function ActionSlots(p: ActionProps) {
   if (!p.ready || !p.facts) return <span className="block text-center text-slate-600">—</span>;
   const all = p.actionsFor(p.r, p.facts);
   if (all.length === 0) return <span className="block text-center text-[13px] text-slate-700">No action needed</span>;
   const { sdp, grades, rest } = actionSlots(all);
-  // "Refer for Consultation" is shown as its own visible button under the two slots (not hidden in the "⋮" menu)
-  const refer = rest.find(a => a.key === "refer_booking") ?? null;
+  // "Refer for Consultation" (nothing booked yet) or "Change consultation staff" (booked) is shown as its own visible button under the two slots (not hidden in the "⋮" menu)
+  const refer = rest.find(isBookingAction) ?? null;
   const others = rest.filter(a => a !== refer);
   return (
     <div className="mx-auto w-fit">
@@ -154,7 +157,7 @@ function ActionSlots(p: ActionProps) {
         <div className="w-[122px]">{grades && <ActionButton a={grades} p={p} solid={false} label={SLOT_LABEL.approve_grades} />}</div>
         <div className="w-8"><MoreMenu items={others} p={p} /></div>
       </div>
-      {refer && <div className="mt-1.5"><ActionButton a={refer} p={p} solid={false} label="Refer for Consultation" /></div>}
+      {refer && <div className="mt-1.5"><ActionButton a={refer} p={p} solid={false} label={refer.label} /></div>}
     </div>
   );
 }
@@ -165,9 +168,9 @@ function CardActions(p: ActionProps) {
   const all = p.actionsFor(p.r, p.facts);
   if (all.length === 0) return <p className="mt-3 text-[13px] text-slate-700">No action needed</p>;
   const { sdp, grades } = actionSlots(all);
-  const refer = all.find(a => a.key === "refer_booking") ?? null;
+  const refer = all.find(isBookingAction) ?? null;
   const first = sdp ?? grades ?? all.find(a => a !== refer) ?? all[0];
-  const label = first === sdp ? SLOT_LABEL.decide_sdp : first === grades ? SLOT_LABEL.approve_grades : first === refer ? "Refer for Consultation" : first.label;
+  const label = first === sdp ? SLOT_LABEL.decide_sdp : first === grades ? SLOT_LABEL.approve_grades : first.label;
   const others = all.filter(a => a !== first && a !== refer);
   return (
     <div className="mt-3 space-y-2">
@@ -175,7 +178,7 @@ function CardActions(p: ActionProps) {
         <div className="min-w-0 flex-1"><ActionButton a={first} p={p} solid label={label} full /></div>
         {others.length > 0 && <MoreMenu items={others} p={p} label={`${others.length} more`} />}
       </div>
-      {refer && first !== refer && <ActionButton a={refer} p={p} solid={false} label="Refer for Consultation" full />}
+      {refer && first !== refer && <ActionButton a={refer} p={p} solid={false} label={refer.label} full />}
     </div>
   );
 }
