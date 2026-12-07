@@ -2,7 +2,6 @@
 // Run:  node tests/sdp-checklist-renewal-split/db_tests.mjs
 import { buildDb } from "../../localdemo/build.mjs";
 import { seedDb, seedId } from "../../localdemo/seed.mjs";
-import { build } from "esbuild";
 import fs from "node:fs";
 
 let passed = 0, failed = 0;
@@ -85,31 +84,6 @@ await db.exec(read(UNDO));
 const after = await page("not_complied_unrenewed"), gone = (await q("select to_regprocedure('public.scholars_sdp_not_complied_by_renewal(text,text,text)') f"))[0].f;
 check("9 after the undo the two filters and the count are gone, the others are as before, and no renewal record changed",
   !after.ok && /Unknown filter/.test(after.msg) && gone === null && (await snapshot()) === before && Number((await q("select count(*)::int n from renewal_records where school_year in ($1, '2032-2033') and stage = 'renewed'", [Y]))[0].n) === 5, after.msg);
-
-// ── the words in the downloaded file ──
-const standIn = {
-  name: "stand-in",
-  setup(b) {
-    b.onResolve({ filter: /^@\/lib\/supabase$/ }, () => ({ path: "db", namespace: "stand-in" }));
-    b.onLoad({ filter: /.*/, namespace: "stand-in" }, () => ({ contents: "export const supabase = { rpc: (fn, args) => globalThis.__rpc(fn, args) };", loader: "js" }));
-  },
-};
-const bundle = await build({ stdin: { contents: 'export * from "./src/lib/sdpChecklistExport"; export { fetchSdpNotCompliedSplit } from "./src/sead/sdpMonitorApi";', resolveDir: process.cwd(), loader: "ts" }, bundle: true, format: "esm", platform: "node", write: false, plugins: [standIn], alias: { "@": "./src" }, define: { "import.meta.env": "{}" }, logLevel: "silent" });
-const X = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString("base64")}`);
-const f = { semester: "1st Semester 2031-2032", yearLevel: "", search: "", renewalSemester: "2nd Semester 2031-2032" };
-check("10 the file says which renewal it means, only for the two halves, and has a clear file name",
-  X.checklistFilterSummary({ ...f, filter: "not_complied_unrenewed" }) === "Semester: 1st Semester 2031-2032 | SDP result: Not complied, not renewed for 2nd Semester 2031-2032 | Year level: All"
-  && X.checklistFilterSummary({ ...f, filter: "not_complied_renewed" }).includes("Not complied, renewed for 2nd Semester 2031-2032")
-  && X.checklistFilterSummary({ ...f, filter: "not_complied" }).includes("SDP result: Not complied | ")
-  && X.checklistFilePrefix("2031-2032", "1st Semester", "not_complied_unrenewed") === "SDP_Checklist_2031-2032_1st_Semester_Not_complied_not_renewed");
-
-globalThis.__rpc = async () => ({ data: [{ renewal_school_year: Y, renewal_semester: NEXT, renewed: "2", not_renewed: "7" }], error: null });
-const got = await X.fetchSdpNotCompliedSplit({ schoolYear: Y, semester: SEM });
-globalThis.__rpc = async () => ({ data: [], error: null });
-const empty = await X.fetchSdpNotCompliedSplit({ schoolYear: Y, semester: SEM });
-globalThis.__rpc = async () => ({ data: null, error: { code: "PGRST202", message: "Could not find the function" } });
-const missing = await X.fetchSdpNotCompliedSplit({ schoolYear: Y, semester: SEM });
-check("11 the website offers the split only when the database gives an answer (not before the SQL is run)", got?.renewed === 2 && got?.notRenewed === 7 && got?.semester === NEXT && empty === null && missing === null);
 
 console.log(`\n${passed} passed${failed ? `, ${failed} FAILED` : ""}`);
 process.exit(failed ? 1 : 0);

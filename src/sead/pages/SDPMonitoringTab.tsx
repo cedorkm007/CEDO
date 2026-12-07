@@ -5,7 +5,7 @@ import QRCode from "qrcode";
 import {
   fetchAllSDPActivities, updateSDPActivity, deleteSDPActivity, createApprovedActivity,
   fetchAttendanceForActivity, fetchCreditHistory, type CreditHistoryEntry,
-  attachYearLevels, fetchSdpChecklistAll, fetchSdpExportExtras, fetchSdpReconsideredCount, fetchSdpNotCompliedSplit, type NotCompliedSplit, fetchSdpReconsidered, fetchAllScholarsSDPChecklist, fetchScholarsSdpCompliance, fetchSdpChecklistPage, fetchSdpAdvanced, fetchSdpChecklistRenewalPeriod, fetchSdpChecklistSummary, fetchSdpOwed, type SdpRenewalPeriod,
+  attachYearLevels, fetchSdpChecklistAll, fetchSdpExportExtras, fetchSdpReconsideredCount, fetchSdpNotCompliedRecon, type NotCompliedRecon, fetchSdpReconsidered, fetchAllScholarsSDPChecklist, fetchScholarsSdpCompliance, fetchSdpChecklistPage, fetchSdpAdvanced, fetchSdpChecklistRenewalPeriod, fetchSdpChecklistSummary, fetchSdpOwed, type SdpRenewalPeriod,
   fetchAttendanceSession, enableAttendanceForActivity, addAttendanceVouchers, fetchAttendanceRoster,
   isSubCategorySupported, isDayLabelsSupported, type ChecklistSummary, type ChecklistSortKey, type SDPActivity, type SDPCategory, type SDPSubCategory, type SDPActivityType, type AttendanceEntry, type ScholarSdpCompliance,
   type AttendanceType, type AttendanceSession, type AttendanceCode, type AttendanceRosterEntry,
@@ -1274,9 +1274,9 @@ function CreditCell({ credits, owed = 0 }: { credits: number; owed?: number }) {
     : <span className="whitespace-nowrap text-[13.5px] font-medium tabular-nums text-slate-500">{credits}/{goal}</span>;
 }
 
-type ComplianceFilter = "all" | "complied" | "not_complied" | "reconsidered" | "not_complied_renewed" | "not_complied_unrenewed";
-/** "Not complied" itself or one of its two halves (renewed / not renewed). */
-const isNotCompliedFilter = (f: ComplianceFilter) => f === "not_complied" || f === "not_complied_renewed" || f === "not_complied_unrenewed";
+type ComplianceFilter = "all" | "complied" | "not_complied" | "reconsidered" | "not_complied_no_recon";
+/** "Not complied", with or without the SDP-reconsidered scholars. */
+const isNotCompliedFilter = (f: ComplianceFilter) => f === "not_complied" || f === "not_complied_no_recon";
 /** The year levels a scholar can be in (as saved on the scholar's record) for the Year level choice. */
 const CHECKLIST_YEAR_LEVELS = ["1st Year", "2nd Year", "3rd Year", "4th Year", "5th Year"] as const;
 /** "3rd Year" -> 3 (for sorting; no year level goes last). */
@@ -1436,16 +1436,16 @@ function ChecklistSection() {
     return () => { cancelled = true; };
   }, [serverPaging, chosen, yearLevel]);
 
-  // Under "Not complied": who of them is renewed for the following semester, and who is not. Offered only when there is such a renewal.
-  const [split, setSplit] = useState<NotCompliedSplit | null>(null);
+  // Under "Not complied": how many of them were reconsidered the semester before (they can be left out).
+  const [recon, setRecon] = useState<NotCompliedRecon | null>(null);
   useEffect(() => {
     if (!serverPaging || !chosen) return;
     let cancelled = false;
-    setSplit(null);
-    void fetchSdpNotCompliedSplit({ schoolYear: chosen.schoolYear, semester: chosen.term, yearLevel }).then(s => {
+    setRecon(null);
+    void fetchSdpNotCompliedRecon({ schoolYear: chosen.schoolYear, semester: chosen.term, yearLevel }).then(r => {
       if (cancelled) return;
-      setSplit(s);
-      if (!s) setFilter(f => (isNotCompliedFilter(f) ? "not_complied" : f));      // no renewal to split by in this semester
+      setRecon(r);
+      if (!r) setFilter(f => (f === "not_complied_no_recon" ? "not_complied" : f));
     });
     return () => { cancelled = true; };
   }, [serverPaging, chosen, yearLevel]);
@@ -1528,7 +1528,7 @@ function ChecklistSection() {
         advanced: new Map([...advanced].map(([id, p]) => [id, `${termLabel(p.semester)} ${p.schoolYear}`])),
       });
       const semester = `${termLabel(chosen.term)} ${chosen.schoolYear}`;
-      const contents = checklistFilterSummary({ semester, filter, yearLevel, search, renewalSemester: split ? `${termLabel(split.semester)} ${split.schoolYear}` : undefined });
+      const contents = checklistFilterSummary({ semester, filter, yearLevel, search });
       const prefix = checklistFilePrefix(chosen.schoolYear, chosen.term, filter);
       const generatedAt = new Date().toLocaleString();
       if (format === "csv") {
@@ -1620,22 +1620,16 @@ function ChecklistSection() {
         </label>
         </div>
       )}
-      {!summer && !legacy && split && isNotCompliedFilter(filter) && (
-        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="sdp-not-complied-split">
-          <span className="text-[13px] font-semibold text-slate-700">Renewal for {termLabel(split.semester)} {split.schoolYear}</span>
-          <div role="group" aria-label="Filter Not complied by renewal" className="flex items-center gap-1 bg-[#f8fafd] border border-[#e6ecf5] rounded-lg p-1 w-fit max-w-full flex-wrap">
-            {([
-              ["not_complied", `All not complied (${shown(counts.notComplied)})`],
-              ["not_complied_renewed", `Renewed (${split.renewed.toLocaleString()})`],
-              ["not_complied_unrenewed", `Not renewed (${split.notRenewed.toLocaleString()})`],
-            ] as const).map(([value, label]) => (
-              <button key={value} type="button" onClick={() => setFilter(value)} aria-pressed={filter === value}
-                className={`text-[13px] font-semibold px-3 py-1.5 rounded-md ${filter === value ? "bg-[#062444] text-white" : "text-slate-600 hover:bg-white"}`}>
-                {label}
-              </button>
-            ))}
-          </div>
-          <span className="text-[12.5px] text-slate-600">Not renewed includes applications still being processed.</span>
+      {!summer && !legacy && recon && isNotCompliedFilter(filter) && (
+        <div className="mb-4" data-testid="sdp-exclude-reconsidered">
+          <label className="inline-flex items-center gap-2 text-[13px] font-semibold text-slate-700">
+            <input type="checkbox" checked={filter === "not_complied_no_recon"} onChange={e => setFilter(e.target.checked ? "not_complied_no_recon" : "not_complied")} className="h-4 w-4 accent-[#062444]" />
+            Exclude SDP-reconsidered scholars ({recon.reconsideredBefore.toLocaleString()})
+          </label>
+          <p className="mt-0.5 text-[12.5px] text-slate-600">
+            Those whose reconsideration from the semester before added credits to this semester.
+            {filter === "not_complied_no_recon" && <> Showing <strong>{recon.others.toLocaleString()}</strong> of {shown(counts.notComplied)} not complied.</>}
+          </p>
         </div>
       )}
       <div className="mb-4 flex flex-wrap items-center gap-2" data-testid="sdp-checklist-export">
