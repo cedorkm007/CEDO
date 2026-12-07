@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { wantsEmails, wantsNumbers, type ChecklistContacts, type ScholarContact } from "@/lib/sdpChecklistExport";
 import { creditSession, dayLabel, type SDPActivity, type SDPCategory, type SDPSubCategory, type SDPActivityType, type RecurringOccurrence } from "@/scholar/sdpApi";
 
 // Re-export so consumers of this module don't also need to import from
@@ -561,6 +562,26 @@ export async function fetchSdpExportExtras(schoolYear: string, semester: string,
     for (const x of (r.data ?? []) as { scholar_id_number: string }[]) reconsidered.add(String(x.scholar_id_number));
   }
   return { ok: true, owed, reconsidered };
+}
+
+/**
+ * The contact number and / or email address of the scholars of a downloaded list. Only what was asked for is read. The email is contact_email (the scholar's own);
+ * scholars.email is only the made-up sign-in address. A file is never made with part of the details missing because of a failed or refused read.
+ */
+export async function fetchSdpExportContacts(ids: string[], include: ChecklistContacts): Promise<{ ok: true; contacts: Map<string, ScholarContact> } | { ok: false; error: string }> {
+  const contacts = new Map<string, ScholarContact>();
+  if (include === "none") return { ok: true, contacts };
+  const columns = ["scholar_id_number", ...(wantsNumbers(include) ? ["contact_no"] : []), ...(wantsEmails(include) ? ["contact_email"] : [])].join(", ");
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await supabase.from("scholars").select(columns).in("scholar_id_number", ids.slice(i, i + 200));
+    if (error) return { ok: false, error: `The contact details could not be read, so no file was made. ${error.message}` };
+    for (const r of (data ?? []) as unknown as { scholar_id_number: string; contact_no?: string | null; contact_email?: string | null }[]) {
+      contacts.set(String(r.scholar_id_number), { contactNo: String(r.contact_no ?? "").trim(), contactEmail: String(r.contact_email ?? "").trim() });
+    }
+  }
+  const unread = ids.filter(id => !contacts.has(id)).length;
+  if (unread > 0) return { ok: false, error: `The contact details of ${unread.toLocaleString()} scholar${unread === 1 ? "" : "s"} could not be read with your account, so no file was made. Choose “List only”, or ask the IT admin to check your access.` };
+  return { ok: true, contacts };
 }
 
 /** Paginated via .range() because scholars_sdp_checklist() returns one row per scholar — PostgREST caps any single response (RPCs included) at 1000 rows, well under this project's scholar count. */
