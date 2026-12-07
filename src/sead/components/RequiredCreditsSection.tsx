@@ -10,7 +10,7 @@ import { PeriodSelect } from "@/app/components/PeriodSelect";
 import { ListPagination } from "@/app/components/PaginatedList";
 import { fetchAcademicPeriods } from "@/lib/academicPeriodsApi";
 import { fetchCurrentGradingPeriod, type GradingPeriod } from "../scholarsGradesMonitoringApi";
-import { normalizeTerm, periodKey, periodOptions, termLabel, type AcademicPeriod } from "@/lib/academicPeriods";
+import { nextRegularSemester, normalizeTerm, periodKey, periodOptions, termLabel, type AcademicPeriod } from "@/lib/academicPeriods";
 import { shortYear } from "@/lib/renewalTableView";
 
 const PAGE_SIZE = 50;
@@ -116,14 +116,17 @@ export function RequiredCreditsSection() {
     return () => window.clearTimeout(t);
   }, [searchInput]);
 
-  // The semesters on record plus the current one. Summer is left out: it has no SDP requirement.
+  // The semesters on record, the current one and the one after it (so its requirements can be set before it starts). Summer is left out: it has no SDP requirement.
+  const upcoming = useMemo(() => nextRegularSemester(current.schoolYear, current.semester), [current]);
+  const upcomingKey = upcoming ? periodKey(upcoming.schoolYear, upcoming.term) : "";
   const allPeriods = useMemo(() => {
     const list = [...periods];
     const term = normalizeTerm(current.semester);
     if (current.schoolYear && term && !list.some(x => periodKey(x.schoolYear, x.term) === periodKey(current.schoolYear, term))) list.push({ id: periodKey(current.schoolYear, term), schoolYear: current.schoolYear, term, status: "open", deadline: null });
+    if (upcoming && !list.some(x => periodKey(x.schoolYear, x.term) === upcomingKey)) list.push({ id: upcomingKey, schoolYear: upcoming.schoolYear, term: upcoming.term, status: "open", deadline: null });
     return list.filter(p => !/summer/i.test(p.term));
-  }, [periods, current]);
-  const periodChoices = useMemo(() => periodOptions(allPeriods, current), [allPeriods, current]);
+  }, [periods, current, upcoming, upcomingKey]);
+  const periodChoices = useMemo(() => periodOptions(allPeriods, current).map(o => (o.key === upcomingKey ? { ...o, label: `${o.label} (upcoming)` } : o)), [allPeriods, current, upcomingKey]);
   const currentKey = current.schoolYear ? periodKey(current.schoolYear, normalizeTerm(current.semester) ?? current.semester) : "";
   const effectiveKey = viewKey && periodChoices.some(o => o.key === viewKey) ? viewKey : periodChoices.some(o => o.key === currentKey) ? currentKey : (periodChoices[0]?.key ?? "");
   const chosen = allPeriods.find(x => periodKey(x.schoolYear, x.term) === effectiveKey) ?? null;
@@ -237,6 +240,13 @@ export function RequiredCreditsSection() {
         </label>
         {filtering && <button type="button" onClick={() => { setSearchInput(""); setFilter(EMPTY_REQUIRED_FILTER); }} className="text-[13px] font-bold text-[#0077b6] underline underline-offset-2">Clear filters</button>}
       </div>
+
+      {chosen && effectiveKey === upcomingKey && (
+        <p role="status" data-testid="required-upcoming-note" className="mb-4 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-[13.5px] text-sky-900">
+          <strong>{chosenLabel}</strong> is not the current semester yet. A change is saved now and counts for that semester. Scholars are notified right away, but their SDP tab shows the new numbers
+          only once that semester applies to them (it becomes current, or their renewal for it is confirmed).
+        </p>
+      )}
 
       {/* The change */}
       <section aria-label="Change the required credits" data-testid="required-form" className="mb-5 rounded-2xl border border-[#e6ecf5] bg-[#f8fafd] p-4">
