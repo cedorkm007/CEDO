@@ -468,6 +468,9 @@ export async function generatePassSlipForm(opts: PassSlipFormOptions): Promise<v
 // callers.
 
 export interface ScholarsInformationReportOptions {
+  /** The heading of the document and the start of the file name, for another list laid out the same way (defaults: the Scholars Information report). */
+  title?: string
+  filePrefix?: string
   columns: string[]
   /**
    * Relative width per column, same length/order as `columns` â€” e.g.
@@ -535,12 +538,12 @@ export async function generateScholarsInformationReport(opts: ScholarsInformatio
       headers: { default: header },
       children: [
         new Paragraph({
-          children: [bold('SCHOLARS INFORMATION REPORT', 36)],
+          children: [bold(opts.title ?? 'SCHOLARS INFORMATION REPORT', 36)],
           alignment: AlignmentType.CENTER,
           spacing: { after: 120 },
         }),
         new Paragraph({
-          children: [normal(`Generated ${opts.generatedAt} â€¢ ${opts.rows.length} scholar${opts.rows.length === 1 ? '' : 's'}`, 20)],
+          children: [normal(`Generated ${opts.generatedAt} • ${opts.rows.length} scholar${opts.rows.length === 1 ? '' : 's'}`, 20)],
           alignment: AlignmentType.CENTER,
           spacing: { after: 60 },
         }),
@@ -559,7 +562,7 @@ export async function generateScholarsInformationReport(opts: ScholarsInformatio
   })
 
   const blob = await Packer.toBlob(doc)
-  saveAs(blob, `Scholars_Information_${new Date().toISOString().slice(0, 10)}.docx`)
+  saveAs(blob, `${opts.filePrefix ?? 'Scholars_Information'}_${new Date().toISOString().slice(0, 10)}.docx`)
 }
 
 // â”€â”€ 5b. Financial Assistance Applicants Report â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
