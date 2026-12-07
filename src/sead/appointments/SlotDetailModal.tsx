@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Loader2, UserX } from "lucide-react";
 import { RenewalStageBadge } from "@/app/components/RenewalStageBadge";
-import { formatSlot } from "@/lib/renewal";
-import { fetchSlotPrefill, fetchSlotReferrer, fetchSlotScholarInfo, markSlot, setHardCopyReceived, type AttendedPrefill, type CalendarSlot, type SlotScholarInfo } from "../appointmentsApi";
+import { consultHalf, formatSlot } from "@/lib/renewal";
+import { fetchSlotAutoNoShow, fetchSlotPrefill, fetchSlotReferrer, fetchSlotScholarInfo, markSlot,setHardCopyReceived, type AttendedPrefill, type CalendarSlot, type SlotScholarInfo } from "../appointmentsApi";
 import { gwaLine, infoText } from "@/lib/bookingInfo";
 import { ModalShell } from "../components/SeadUiShell";
 import { AddDailyRecordModal } from "../components/AddDailyRecordModal";
@@ -32,13 +32,24 @@ export function SlotDetailModal({ slot, onClose, onChanged }: { slot: CalendarSl
     return () => { off = true; };
   }, [slot.slotId]);
   const gwa = info ? gwaLine(info.gwa, info.scale, info.gwaYear, info.gwaTerm) : null;
+  // automatic No-show: null until known, and stays null when the database update that adds it has not been run
+  const [autoNoShow, setAutoNoShow] = useState<boolean | null>(null);
+  useEffect(() => {
+    let off = false;
+    setAutoNoShow(null);
+    void fetchSlotAutoNoShow(slot.slotId).then(v => { if (!off) setAutoNoShow(v); });
+    return () => { off = true; };
+  }, [slot.slotId]);
+  const missedAt = consultHalf(slot.startsAt) === "AM" ? "12:00 noon" : "5:00 PM";
 
   async function mark(outcome: "attended" | "no_show") {
     if (outcome === "no_show" && !window.confirm(`Mark ${slot.scholarName} as a no-show? They will be told to book a new time.`)) return;
+    if (outcome === "attended" && slot.state === "no_show" && !window.confirm(`Mark ${slot.scholarName} as Attended instead? The automatic no-show is removed and they are told.`)) return;
     setBusy(outcome); setError("");
     const r = await markSlot(slot.slotId, outcome);
     setBusy(null);
     if (!r.ok) { setError(r.error); return; }
+    if (r.nextBooking) window.alert(`Corrected. ${slot.scholarName} had already booked another time (${formatSlot(r.nextBooking)}). That booking is still on the calendar.`);
     if (outcome === "attended" && r.prefill) { setPrefill(r.prefill); return; }
     await onChanged();
   }
@@ -103,6 +114,7 @@ export function SlotDetailModal({ slot, onClose, onChanged }: { slot: CalendarSl
           </div>
           {!started && <p className="mt-1.5 text-[13.5px] text-slate-700">No-show can be marked once the booked morning or afternoon has started.</p>}
           <p className="mt-1.5 text-[13.5px] text-slate-700">“Attended” opens the Daily Record, already filled in from the scholar's grades.</p>
+          {autoNoShow !== null && <p className="mt-1.5 text-[13.5px] font-semibold text-amber-900">If this is not marked Attended by {missedAt} on the booked day, it is marked No-show automatically.</p>}
         </div>
       )}
       {slot.state === "attended" && (
@@ -113,7 +125,16 @@ export function SlotDetailModal({ slot, onClose, onChanged }: { slot: CalendarSl
           {slot.isSummer && !slot.hardCopy && <button onClick={() => void tickHardCopy()} disabled={busy !== null} className="rounded-lg border border-[#062444]/40 px-4 py-2 text-[14px] font-bold text-[#062444] hover:bg-[#f7f9fc] disabled:opacity-60">Prospectus hard copy received</button>}
         </div>
       )}
-      {slot.state === "no_show" && <p className="pt-3 text-[14px] text-red-800 font-semibold">Marked as a no-show. The scholar was told to book a new time.</p>}
+      {slot.state === "no_show" && !autoNoShow && <p className="pt-3 text-[14px] text-red-800 font-semibold">Marked as a no-show. The scholar was told to book a new time.</p>}
+      {slot.state === "no_show" && autoNoShow && (
+        <div className="pt-3 space-y-2">
+          <p className="text-[14px] text-red-800 font-semibold">Marked as a no-show automatically: it was not marked Attended when the schedule ended.</p>
+          <button type="button" onClick={() => void mark("attended")} disabled={busy !== null} className="inline-flex items-center gap-1.5 rounded-lg bg-green-800 px-4 py-2 text-[14px] font-bold text-white hover:bg-green-900 disabled:opacity-60">
+            {busy === "attended" ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <CheckCircle2 size={15} aria-hidden="true" />} They did attend
+          </button>
+          <p className="text-[13.5px] text-slate-700">This marks the appointment Attended, tells the scholar, and opens the Daily Record.</p>
+        </div>
+      )}
       {error && <p role="alert" className="pt-2 text-[14px] text-red-700">{error}</p>}
     </ModalShell>
   );

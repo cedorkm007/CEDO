@@ -145,13 +145,23 @@ export interface AttendedPrefill {
   incItems: { itemId: string; subject: string; deadline: string | null }[]; isSummer: boolean; termLabel: string; dateVisited: string;
 }
 
-export async function markSlot(slotId: string, outcome: "attended" | "no_show"): Promise<{ ok: true; prefill: AttendedPrefill | null } | { ok: false; error: string }> {
+/**
+ * Whether this appointment's No-show was set automatically (so it may be corrected to Attended). null = the database update that adds
+ * automatic No-show has not been run (supabase_migration_consultation_auto_no_show.sql), or it could not be read.
+ */
+export async function fetchSlotAutoNoShow(slotId: string): Promise<boolean | null> {
+  const { data, error } = await supabase.from("counseling_slots").select("auto_no_show").eq("id", slotId).maybeSingle();
+  return error || !data ? null : !!(data as Row).auto_no_show;
+}
+
+export async function markSlot(slotId: string, outcome: "attended" | "no_show"): Promise<{ ok: true; prefill: AttendedPrefill | null; nextBooking?: string | null } | { ok: false; error: string }> {
   const { data, error } = await supabase.rpc("counseling_mark_slot", { p_slot_id: slotId, p_outcome: outcome });
   if (error) return { ok: false, error: error.message };
   const d = (data ?? {}) as Row;
   if (outcome === "no_show") return { ok: true, prefill: null };
   return {
     ok: true,
+    nextBooking: strOrNull(d.next_booking),
     prefill: {
       slotId: str(d.slot_id), recordId: str(d.record_id), scholarIdNumber: str(d.scholar_id_number), scholarName: str(d.scholar_name), status: str(d.status), failedSubjects: str(d.failed_subjects),
       incItems: ((d.inc_items ?? []) as Row[]).map(i => ({ itemId: str(i.item_id), subject: str(i.subject), deadline: strOrNull(i.deadline) })),
