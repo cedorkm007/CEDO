@@ -109,6 +109,18 @@ export function periodOptions(periods: AcademicPeriod[], current: PeriodRef | nu
   return list;
 }
 
+/**
+ * The 1st or 2nd Semester that follows the given one (Summer is skipped: it has no SDP requirement). The same rule as the database's _sdp_next_semester.
+ * Null when the school year or the term cannot be read.
+ */
+export function nextRegularSemester(schoolYear: string, semester: string): { schoolYear: string; term: Term } | null {
+  const years = /^(\d{4})-(\d{4})$/.exec(schoolYear.trim());
+  const term = normalizeTerm(semester);
+  if (!years || !term) return null;
+  if (term === "1st Semester") return { schoolYear: schoolYear.trim(), term: "2nd Semester" };
+  return { schoolYear: `${Number(years[1]) + 1}-${Number(years[2]) + 1}`, term: "1st Semester" };
+}
+
 /** Whole days from `today` to a YYYY-MM-DD deadline (negative once passed). */
 export function daysUntil(deadline: string, today: Date): number {
   const [y, m, d] = deadline.split("-").map(Number);
