@@ -459,7 +459,7 @@ export async function attachYearLevels(rows: ScholarSdpCompliance[]): Promise<vo
   for (const r of rows) if (!r.yearLevel) r.yearLevel = map.get(r.scholarIdNumber) ?? "";
 }
 
-export type ChecklistFilter = "all" | "complied" | "not_complied" | "reconsidered";
+export type ChecklistFilter = "all" | "complied" | "not_complied" | "reconsidered" | "not_complied_renewed" | "not_complied_unrenewed";
 export type ChecklistSortKey = "scholarIdNumber" | "name" | "year" | "communityService" | "communityVolunteerism" | "formationProgram" | "result";
 export interface ChecklistPageQuery {
   schoolYear: string; semester: string; search: string; filter: ChecklistFilter;
@@ -512,6 +512,19 @@ export async function fetchSdpChecklistSummary(period: { schoolYear: string; sem
 export async function fetchSdpReconsideredCount(period: { schoolYear: string; semester: string; yearLevel?: string }): Promise<number | null> {
   const { data, error } = await supabase.rpc("scholars_sdp_reconsidered_count", { p_school_year: period.schoolYear, p_semester: period.semester, ...(period.yearLevel ? { p_year_level: period.yearLevel } : {}) });
   return error || data == null ? null : Number(data);
+}
+
+/** The Not complied scholars split by whether their renewal for the semester AFTER the one viewed is confirmed. */
+export interface NotCompliedSplit { schoolYear: string; semester: string; renewed: number; notRenewed: number }
+
+/**
+ * Null = the split is not offered: there is no renewal for the following semester, or the database update
+ * supabase_migration_sdp_checklist_renewal_split.sql has not been run.
+ */
+export async function fetchSdpNotCompliedSplit(period: { schoolYear: string; semester: string; yearLevel?: string }): Promise<NotCompliedSplit | null> {
+  const { data, error } = await supabase.rpc("scholars_sdp_not_complied_by_renewal", { p_school_year: period.schoolYear, p_semester: period.semester, ...(period.yearLevel ? { p_year_level: period.yearLevel } : {}) });
+  const r = error ? undefined : (data as { renewal_school_year: string; renewal_semester: string; renewed: number; not_renewed: number }[] | null)?.[0];
+  return r ? { schoolYear: r.renewal_school_year, semester: r.renewal_semester, renewed: Number(r.renewed), notRenewed: Number(r.not_renewed) } : null;
 }
 
 /** The largest page the database gives (scholars_sdp_checklist_page). */
