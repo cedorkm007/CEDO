@@ -5,7 +5,7 @@ import QRCode from "qrcode";
 import {
   fetchAllSDPActivities, updateSDPActivity, deleteSDPActivity, createApprovedActivity,
   fetchAttendanceForActivity, fetchCreditHistory, type CreditHistoryEntry,
-  attachYearLevels, fetchSdpChecklistAll, fetchSdpExportExtras, fetchSdpReconsideredCount, fetchSdpNotCompliedRecon, type NotCompliedRecon, fetchSdpReconsidered, fetchAllScholarsSDPChecklist, fetchScholarsSdpCompliance, fetchSdpChecklistPage, fetchSdpAdvanced, fetchSdpChecklistRenewalPeriod, fetchSdpChecklistSummary, fetchSdpOwed, type SdpRenewalPeriod,
+  attachYearLevels, fetchSdpChecklistAll, fetchSdpExportExtras, fetchSdpExportContacts,fetchSdpReconsideredCount, fetchSdpNotCompliedRecon, type NotCompliedRecon, fetchSdpReconsidered, fetchAllScholarsSDPChecklist, fetchScholarsSdpCompliance, fetchSdpChecklistPage, fetchSdpAdvanced, fetchSdpChecklistRenewalPeriod, fetchSdpChecklistSummary, fetchSdpOwed, type SdpRenewalPeriod,
   fetchAttendanceSession, enableAttendanceForActivity, addAttendanceVouchers, fetchAttendanceRoster,
   isSubCategorySupported, isDayLabelsSupported, type ChecklistSummary, type ChecklistSortKey, type SDPActivity, type SDPCategory, type SDPSubCategory, type SDPActivityType, type AttendanceEntry, type ScholarSdpCompliance,
   type AttendanceType, type AttendanceSession, type AttendanceCode, type AttendanceRosterEntry,
@@ -27,8 +27,7 @@ import { useUrlState } from "@/app/useUrlState";
 import { useSort, SortableTh } from "@/app/components/SortableTable";
 import { shortYear } from "@/lib/renewalTableView";
 import { compliedByReconsideration, RECONSIDERED_HINT, RECONSIDERED_NOTE } from "@/lib/sdpChecklistNote";
-import { CHECKLIST_EXPORT_COLUMNS, CHECKLIST_EXPORT_WEIGHTS, checklistExportRows, checklistFilePrefix, checklistFilterSummary, checklistSheet } from "@/lib/sdpChecklistExport";
-import { buildXlsx } from "@/lib/xlsxLite";
+import { checklistColumns, checklistExportRows, checklistFilePrefix, checklistFilterSummary, checklistSheet, wantsEmails, wantsNumbers, type ChecklistContacts, type ScholarContact } from "@/lib/sdpChecklistExport";import { buildXlsx } from "@/lib/xlsxLite";
 import { exportTableAsPdf } from "../pdfTableExport";
 import { generateScholarsInformationReport } from "@/lib/docGenerator";
 import { ExportButton } from "@/app/components/ExportButtons";
@@ -40,6 +39,13 @@ import { ProgressMonitoringSection } from "../components/ProgressMonitoringSecti
 import { RequiredCreditsSection } from "../components/RequiredCreditsSection";
 import { ProgressAttachSection } from "../components/ProgressAttachSection";
 import { fetchProgressEnabled, enableProgress, disableProgress, fetchHasQrAttendance } from "../progressMonitorApi";
+
+const CONTACT_CHOICES: { value: ChecklistContacts; label: string }[] = [
+  { value: "numbers", label: "Add contact numbers" },
+  { value: "emails", label: "Add email addresses" },
+  { value: "both", label: "Add both" },
+  { value: "none", label: "List only (no contact details)" },
+];
 
 function sameSet(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every(x => b.includes(x));
@@ -1507,7 +1513,9 @@ function ChecklistSection() {
   const [exporting, setExporting] = useState<"csv" | "pdf" | "word" | null>(null);
   const [exportNote, setExportNote] = useState("");
   const [exportError, setExportError] = useState("");
-  async function download(format: "csv" | "pdf" | "word") {
+  // Each download button first asks which contact details to put in the file.
+  const [askContacts, setAskContacts] = useState<"csv" | "pdf" | "word" | null>(null);
+  async function download(format: "csv" | "pdf" | "word", include: ChecklistContacts) {
     if (!chosen || exporting) return;
     setExporting(format); setExportError(""); setExportNote("Reading the list…");
     try {
@@ -1522,17 +1530,22 @@ function ChecklistSection() {
       if (all.length === 0) throw new Error("There are no scholars in this list.");
       const extras = await fetchSdpExportExtras(chosen.schoolYear, chosen.term, all.map(s => s.scholarIdNumber));
       if (!extras.ok) throw new Error(extras.error);
+      if (include !== "none") setExportNote("Reading the contact details…");
+      const contacts = await fetchSdpExportContacts(all.map(s => s.scholarIdNumber), include);
+      if (!contacts.ok) throw new Error(contacts.error);
       setExportNote("Making the file…");
       const rows = checklistExportRows(all, {
+        contacts: { include, byId: contacts.contacts },
         reconsidered: extras.reconsidered, owed: extras.owed, hasResult: !legacy,
         advanced: new Map([...advanced].map(([id, p]) => [id, `${termLabel(p.semester)} ${p.schoolYear}`])),
       });
       const semester = `${termLabel(chosen.term)} ${chosen.schoolYear}`;
-      const contents = checklistFilterSummary({ semester, filter, yearLevel, search });
+      const contents = checklistFilterSummary({ semester, filter, yearLevel, search, contacts: include });
+      const columns = checklistColumns(include);
       const prefix = checklistFilePrefix(chosen.schoolYear, chosen.term, filter);
       const generatedAt = new Date().toLocaleString();
       if (format === "csv") {
-        const bytes = await buildXlsx(checklistSheet(rows, contents, generatedAt));
+        const bytes = await buildXlsx(checklistSheet(rows, contents, generatedAt, include));
         const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
         const a = document.createElement("a");
         a.href = url; a.download = `${prefix}_${new Date().toISOString().slice(0, 10)}.xlsx`;
@@ -1541,14 +1554,21 @@ function ChecklistSection() {
       } else if (format === "pdf") {
         await exportTableAsPdf<string[]>({
           title: "SDP Checklist", rows, filtersSummary: contents, filenamePrefix: prefix,
-          columns: CHECKLIST_EXPORT_COLUMNS.map((label, i) => ({ label, weight: CHECKLIST_EXPORT_WEIGHTS[i], value: (r: string[]) => r[i] })),
+          columns: columns.map((c, i) => ({ label: c.label, weight: c.weight, whole: c.whole, value: (r: string[]) => r[i] })),
         });
       } else {
         await generateScholarsInformationReport({
-          title: "SDP CHECKLIST", filePrefix: prefix, columns: [...CHECKLIST_EXPORT_COLUMNS], columnWeights: CHECKLIST_EXPORT_WEIGHTS, rows, generatedAt, filtersSummary: contents,
+          title: "SDP CHECKLIST", filePrefix: prefix, columns: columns.map(c => c.label), columnWeights: columns.map(c => c.weight), rows, generatedAt, filtersSummary: contents,
         });
       }
-      setExportNote(`Downloaded ${rows.length.toLocaleString()} scholar${rows.length === 1 ? "" : "s"}.`);
+      const without = (get: (c: ScholarContact) => string) => all.filter(s => !get(contacts.contacts.get(s.scholarIdNumber)!)).length;
+      const noNumber = wantsNumbers(include) ? without(c => c.contactNo) : 0;
+      const noEmail = wantsEmails(include) ? without(c => c.contactEmail) : 0;
+      setExportNote([
+        `Downloaded ${rows.length.toLocaleString()} scholar${rows.length === 1 ? "" : "s"}.`,
+        noNumber > 0 ? `No contact number on record: ${noNumber.toLocaleString()}.` : "",
+        noEmail > 0 ? `No email address on record: ${noEmail.toLocaleString()}.` : "",
+      ].filter(Boolean).join(" "));
     } catch (e) {
       setExportNote("");
       setExportError(e instanceof Error ? e.message : String(e));
@@ -1634,12 +1654,31 @@ function ChecklistSection() {
       )}
       <div className="mb-4 flex flex-wrap items-center gap-2" data-testid="sdp-checklist-export">
         <span className="text-[13px] font-semibold text-slate-700">Download this list</span>
-        <ExportButton format="csv" label="Spreadsheet" busyLabel="Preparing…" busy={exporting === "csv"} disabled={exporting !== null || loading || matchCount === 0} onClick={() => void download("csv")} />
-        <ExportButton format="word" busyLabel="Preparing…" busy={exporting === "word"} disabled={exporting !== null || loading || matchCount === 0} onClick={() => void download("word")} />
-        <ExportButton format="pdf" busyLabel="Preparing…" busy={exporting === "pdf"} disabled={exporting !== null || loading || matchCount === 0} onClick={() => void download("pdf")} />
+        <ExportButton format="csv" label="Spreadsheet" busyLabel="Preparing…" busy={exporting === "csv"} disabled={exporting !== null || loading || matchCount === 0} onClick={() => setAskContacts("csv")} />
+        <ExportButton format="word" busyLabel="Preparing…" busy={exporting === "word"} disabled={exporting !== null || loading || matchCount === 0} onClick={() => setAskContacts("word")} />
+        <ExportButton format="pdf" busyLabel="Preparing…" busy={exporting === "pdf"} disabled={exporting !== null || loading || matchCount === 0} onClick={() => setAskContacts("pdf")} />
         {exportNote && <span role="status" className="text-[13px] text-slate-600">{exportNote}</span>}
         {exportError && <span role="alert" className="text-[13px] text-red-700">Could not download: {exportError}</span>}
       </div>
+      {askContacts && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="checklist-contacts-title" onKeyDown={e => { if (e.key === "Escape") setAskContacts(null); }}>
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+            <h3 id="checklist-contacts-title" className="mb-2 text-[15px] font-bold text-[#062444]">Include the scholars' contact details?</h3>
+            <p className="mb-3 text-[13.5px] text-slate-800">Choose what to add to the {askContacts === "csv" ? "spreadsheet" : askContacts === "word" ? "Word file" : "PDF"}. It starts downloading right away.</p>
+            <div className="mb-3 grid gap-2">
+              {CONTACT_CHOICES.map(c => (
+                <button key={c.value} type="button" autoFocus={c.value === "none"} data-testid={`contacts-${c.value}`}
+                  onClick={() => { const format = askContacts; setAskContacts(null); void download(format, c.value); }}
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-left text-[13.5px] font-semibold text-[#062444] hover:border-[#062444] hover:bg-[#f7f9fc]">{c.label}</button>
+              ))}
+            </div>
+            <p className="mb-3 text-[13px] text-slate-600">Contact numbers and email addresses are personal information. Share a file that has them only with people who need it.</p>
+            <div className="flex justify-end">
+              <button type="button" onClick={() => setAskContacts(null)} className="rounded-lg px-3 py-2 text-[13px] font-semibold text-slate-600 hover:bg-[#f7f9fc]">Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
       {legacy && (
         <p role="status" className="text-[13.5px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-4">
           Showing credits only, for the current period. The Complied / Not complied result needs the latest database update{error ? ` (${error})` : ""}.

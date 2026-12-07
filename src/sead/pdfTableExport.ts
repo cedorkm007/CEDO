@@ -29,6 +29,8 @@ export interface PdfExportColumn<T> {
   value: (row: T) => string;
   /** Relative column width — larger means wider. Defaults to 1 (equal width) for any column that doesn't set one. */
   weight?: number;
+  /** Never cut a value short (e.g. an email address): a value too wide for the column is printed smaller instead. */
+  whole?: boolean;
 }
 
 export async function exportTableAsPdf<T>(opts: {
@@ -58,8 +60,13 @@ export async function exportTableAsPdf<T>(opts: {
     pdf.setFontSize(8);
     pdf.setTextColor(0, 136, 204);
     let x = margin;
+    const tight = columns.some(c => c.whole);   // a table with extra columns: headings get smaller rather than cut short
     columns.forEach((c, i) => {
-      pdf.text(truncateToWidth(pdf, c.label, colWidths[i] - 3), x + 1.5, y + headerRowHeight - 2);
+      const room = colWidths[i] - 3;
+      const wide = tight ? pdf.getTextWidth(c.label) : 0;
+      if (wide > room) pdf.setFontSize(8 * (room / wide));
+      pdf.text(wide > room ? c.label : truncateToWidth(pdf, c.label, room), x + 1.5, y + headerRowHeight - 2);
+      pdf.setFontSize(8);
       x += colWidths[i];
     });
     return y + headerRowHeight;
@@ -94,7 +101,16 @@ export async function exportTableAsPdf<T>(opts: {
     }
     let x = margin;
     columns.forEach((c, i) => {
-      pdf.text(truncateToWidth(pdf, c.value(row), colWidths[i] - 3), x + 1.5, y + dataRowHeight - 2);
+      const value = c.value(row);
+      const room = colWidths[i] - 3;
+      const wide = c.whole ? pdf.getTextWidth(value) : 0;
+      if (wide > room) {
+        pdf.setFontSize(7.5 * (room / wide));
+        pdf.text(value, x + 1.5, y + dataRowHeight - 2);
+        pdf.setFontSize(7.5);
+      } else {
+        pdf.text(truncateToWidth(pdf, value, room), x + 1.5, y + dataRowHeight - 2);
+      }
       x += colWidths[i];
     });
     pdf.setDrawColor(240, 243, 248);
