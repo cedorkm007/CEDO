@@ -46,13 +46,11 @@ export function checklistExportRows(rows: ChecklistExportRow[], ctx: ChecklistEx
   });
 }
 
-export const CHECKLIST_FILTER_NAMES: Record<string, string> = { all: "All", complied: "Complied", not_complied: "Not complied", reconsidered: "Reconsideration approved", not_complied_renewed: "Not complied, renewed", not_complied_unrenewed: "Not complied, not renewed" };
+export const CHECKLIST_FILTER_NAMES: Record<string, string> = { all: "All", complied: "Complied", not_complied: "Not complied", reconsidered: "Reconsideration approved", not_complied_no_recon: "Not complied, without SDP-reconsidered scholars" };
 
 /** The line under the title that says what the file contains. */
-export function checklistFilterSummary(f: { semester: string; filter: string; yearLevel: string; search: string; renewalSemester?: string }): string {
-  // "renewed" and "not renewed" mean nothing without saying for which semester
-  const forRenewal = f.renewalSemester && f.filter.endsWith("renewed") ? ` for ${f.renewalSemester}` : "";
-  return [`Semester: ${f.semester}`, `SDP result: ${CHECKLIST_FILTER_NAMES[f.filter] ?? f.filter}${forRenewal}`, `Year level: ${f.yearLevel || "All"}`, ...(f.search.trim() ? [`Search: "${f.search.trim()}"`] : [])].join(" | ");
+export function checklistFilterSummary(f: { semester: string; filter: string; yearLevel: string; search: string }): string {
+  return [`Semester: ${f.semester}`, `SDP result: ${CHECKLIST_FILTER_NAMES[f.filter] ?? f.filter}`, `Year level: ${f.yearLevel || "All"}`, ...(f.search.trim() ? [`Search: "${f.search.trim()}"`] : [])].join(" | ");
 }
 
 /** The spreadsheet: a title, what it contains, then the table. */
