@@ -460,7 +460,7 @@ export async function attachYearLevels(rows: ScholarSdpCompliance[]): Promise<vo
   for (const r of rows) if (!r.yearLevel) r.yearLevel = map.get(r.scholarIdNumber) ?? "";
 }
 
-export type ChecklistFilter = "all" | "complied" | "not_complied" | "reconsidered" | "not_complied_no_recon";
+export type ChecklistFilter = "all" | "complied" | "not_complied" | "reconsidered" | "complied_no_recon";
 export type ChecklistSortKey = "scholarIdNumber" | "name" | "year" | "communityService" | "communityVolunteerism" | "formationProgram" | "result";
 export interface ChecklistPageQuery {
   schoolYear: string; semester: string; search: string; filter: ChecklistFilter;
@@ -515,14 +515,14 @@ export async function fetchSdpReconsideredCount(period: { schoolYear: string; se
   return error || data == null ? null : Number(data);
 }
 
-/** Of the Not complied scholars: those whose reconsideration of the semester before added credits to this one, and the rest. */
-export interface NotCompliedRecon { reconsideredBefore: number; others: number }
+/** Of the Complied scholars: those with an approved reconsideration for the semester viewed, and the rest. */
+export interface CompliedRecon { reconsidered: number; others: number }
 
-/** Null = not available: the database update supabase_migration_sdp_checklist_exclude_reconsidered.sql has not been run, so the choice is not offered. */
-export async function fetchSdpNotCompliedRecon(period: { schoolYear: string; semester: string; yearLevel?: string }): Promise<NotCompliedRecon | null> {
-  const { data, error } = await supabase.rpc("scholars_sdp_not_complied_reconsidered", { p_school_year: period.schoolYear, p_semester: period.semester, ...(period.yearLevel ? { p_year_level: period.yearLevel } : {}) });
-  const r = error ? undefined : (data as { reconsidered_before: number; others: number }[] | null)?.[0];
-  return r ? { reconsideredBefore: Number(r.reconsidered_before), others: Number(r.others) } : null;
+/** Null = not available: the database update supabase_migration_sdp_checklist_exclude_from_complied.sql has not been run, so the choice is not offered. */
+export async function fetchSdpCompliedRecon(period: { schoolYear: string; semester: string; yearLevel?: string }): Promise<CompliedRecon | null> {
+  const { data, error } = await supabase.rpc("scholars_sdp_complied_reconsidered", { p_school_year: period.schoolYear, p_semester: period.semester, ...(period.yearLevel ? { p_year_level: period.yearLevel } : {}) });
+  const r = error ? undefined : (data as { reconsidered: number; others: number }[] | null)?.[0];
+  return r ? { reconsidered: Number(r.reconsidered), others: Number(r.others) } : null;
 }
 
 /** The largest page the database gives (scholars_sdp_checklist_page). */

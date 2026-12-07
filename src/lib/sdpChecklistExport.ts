@@ -82,7 +82,7 @@ export function checklistExportRows(rows: ChecklistExportRow[], ctx: ChecklistEx
   });
 }
 
-export const CHECKLIST_FILTER_NAMES: Record<string, string> = { all: "All", complied: "Complied", not_complied: "Not complied", reconsidered: "Reconsideration approved", not_complied_no_recon: "Not complied, without SDP-reconsidered scholars" };
+export const CHECKLIST_FILTER_NAMES: Record<string, string> = { all: "All", complied: "Complied", not_complied: "Not complied", reconsidered: "Reconsideration approved", complied_no_recon: "Complied, without SDP-reconsidered scholars" };
 
 const CONTACTS_SUMMARY: Record<ChecklistContacts, string> = { none: "", numbers: "Includes contact numbers", emails: "Includes email addresses", both: "Includes contact numbers and email addresses" };
 

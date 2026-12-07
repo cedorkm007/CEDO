@@ -5,7 +5,7 @@ import QRCode from "qrcode";
 import {
   fetchAllSDPActivities, updateSDPActivity, deleteSDPActivity, createApprovedActivity,
   fetchAttendanceForActivity, fetchCreditHistory, type CreditHistoryEntry,
-  attachYearLevels, fetchSdpChecklistAll, fetchSdpExportExtras, fetchSdpExportContacts,fetchSdpReconsideredCount, fetchSdpNotCompliedRecon, type NotCompliedRecon, fetchSdpReconsidered, fetchAllScholarsSDPChecklist, fetchScholarsSdpCompliance, fetchSdpChecklistPage, fetchSdpAdvanced, fetchSdpChecklistRenewalPeriod, fetchSdpChecklistSummary, fetchSdpOwed, type SdpRenewalPeriod,
+  attachYearLevels, fetchSdpChecklistAll, fetchSdpExportExtras, fetchSdpExportContacts,fetchSdpReconsideredCount, fetchSdpCompliedRecon, type CompliedRecon, fetchSdpReconsidered, fetchAllScholarsSDPChecklist, fetchScholarsSdpCompliance, fetchSdpChecklistPage, fetchSdpAdvanced, fetchSdpChecklistRenewalPeriod, fetchSdpChecklistSummary, fetchSdpOwed, type SdpRenewalPeriod,
   fetchAttendanceSession, enableAttendanceForActivity, addAttendanceVouchers, fetchAttendanceRoster,
   isSubCategorySupported, isDayLabelsSupported, type ChecklistSummary, type ChecklistSortKey, type SDPActivity, type SDPCategory, type SDPSubCategory, type SDPActivityType, type AttendanceEntry, type ScholarSdpCompliance,
   type AttendanceType, type AttendanceSession, type AttendanceCode, type AttendanceRosterEntry,
@@ -1280,9 +1280,9 @@ function CreditCell({ credits, owed = 0 }: { credits: number; owed?: number }) {
     : <span className="whitespace-nowrap text-[13.5px] font-medium tabular-nums text-slate-500">{credits}/{goal}</span>;
 }
 
-type ComplianceFilter = "all" | "complied" | "not_complied" | "reconsidered" | "not_complied_no_recon";
-/** "Not complied", with or without the SDP-reconsidered scholars. */
-const isNotCompliedFilter = (f: ComplianceFilter) => f === "not_complied" || f === "not_complied_no_recon";
+type ComplianceFilter = "all" | "complied" | "not_complied" | "reconsidered" | "complied_no_recon";
+/** "Complied", with or without the SDP-reconsidered scholars. */
+const isCompliedFilter = (f: ComplianceFilter) => f === "complied" || f === "complied_no_recon";
 /** The year levels a scholar can be in (as saved on the scholar's record) for the Year level choice. */
 const CHECKLIST_YEAR_LEVELS = ["1st Year", "2nd Year", "3rd Year", "4th Year", "5th Year"] as const;
 /** "3rd Year" -> 3 (for sorting; no year level goes last). */
@@ -1442,16 +1442,16 @@ function ChecklistSection() {
     return () => { cancelled = true; };
   }, [serverPaging, chosen, yearLevel]);
 
-  // Under "Not complied": how many of them were reconsidered the semester before (they can be left out).
-  const [recon, setRecon] = useState<NotCompliedRecon | null>(null);
+  // Under "Complied": how many of them have an approved reconsideration for this semester (they can be left out).
+  const [recon, setRecon] = useState<CompliedRecon | null>(null);
   useEffect(() => {
     if (!serverPaging || !chosen) return;
     let cancelled = false;
     setRecon(null);
-    void fetchSdpNotCompliedRecon({ schoolYear: chosen.schoolYear, semester: chosen.term, yearLevel }).then(r => {
+    void fetchSdpCompliedRecon({ schoolYear: chosen.schoolYear, semester: chosen.term, yearLevel }).then(r => {
       if (cancelled) return;
       setRecon(r);
-      if (!r) setFilter(f => (f === "not_complied_no_recon" ? "not_complied" : f));
+      if (!r) setFilter(f => (f === "complied_no_recon" ? "complied" : f));
     });
     return () => { cancelled = true; };
   }, [serverPaging, chosen, yearLevel]);
@@ -1625,8 +1625,8 @@ function ChecklistSection() {
             ["not_complied", `Not complied (${shown(counts.notComplied)})`],
             ...(serverPaging && reconOffered ? [["reconsidered", `Reconsideration approved (${shown(reconCount)})`] as const] : []),
           ] as ReadonlyArray<readonly [ComplianceFilter, string]>).map(([value, label]) => (
-            <button key={value} onClick={() => setFilter(value)} aria-pressed={value === "not_complied" ? isNotCompliedFilter(filter) : filter === value}
-              className={`text-[13px] font-semibold px-3 py-1.5 rounded-md ${(value === "not_complied" ? isNotCompliedFilter(filter) : filter === value) ? "bg-[#062444] text-white" : "text-slate-600 hover:bg-white"}`}>
+            <button key={value} onClick={() => setFilter(value)} aria-pressed={value === "complied" ? isCompliedFilter(filter) : filter === value}
+              className={`text-[13px] font-semibold px-3 py-1.5 rounded-md ${(value === "complied" ? isCompliedFilter(filter) : filter === value) ? "bg-[#062444] text-white" : "text-slate-600 hover:bg-white"}`}>
               {label}
             </button>
           ))}
@@ -1640,15 +1640,15 @@ function ChecklistSection() {
         </label>
         </div>
       )}
-      {!summer && !legacy && recon && isNotCompliedFilter(filter) && (
+      {!summer && !legacy && recon && isCompliedFilter(filter) && (
         <div className="mb-4" data-testid="sdp-exclude-reconsidered">
           <label className="inline-flex items-center gap-2 text-[13px] font-semibold text-slate-700">
-            <input type="checkbox" checked={filter === "not_complied_no_recon"} onChange={e => setFilter(e.target.checked ? "not_complied_no_recon" : "not_complied")} className="h-4 w-4 accent-[#062444]" />
-            Exclude SDP-reconsidered scholars ({recon.reconsideredBefore.toLocaleString()})
+            <input type="checkbox" checked={filter === "complied_no_recon"} onChange={e => setFilter(e.target.checked ? "complied_no_recon" : "complied")} className="h-4 w-4 accent-[#062444]" />
+            Exclude SDP-reconsidered scholars ({recon.reconsidered.toLocaleString()})
           </label>
           <p className="mt-0.5 text-[12.5px] text-slate-600">
-            Those whose reconsideration from the semester before added credits to this semester.
-            {filter === "not_complied_no_recon" && <> Showing <strong>{recon.others.toLocaleString()}</strong> of {shown(counts.notComplied)} not complied.</>}
+            Those whose SDP reconsideration for this semester was approved.
+            {filter === "complied_no_recon" && <> Showing <strong>{recon.others.toLocaleString()}</strong> of {shown(counts.complied)} complied.</>}
           </p>
         </div>
       )}
