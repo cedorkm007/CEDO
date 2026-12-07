@@ -74,6 +74,17 @@ const n = Number((await one("select public.consultation_auto_no_show() n")).n);
 check("10 the scheduled job marks the new one and tells the scholar once", n === 1 && (await slot(fresh)).state === "no_show" && await notices("TEST-0040") === 1, String(n));
 check("11 running it again changes nothing", Number((await one("select public.consultation_auto_no_show() n")).n) === 0 && await notices("TEST-0040") === 1);
 
+// ── two bookings on one day: one was attended, so the other is not called a No-show ──
+const twin = await book("TEST-0007", at(manilaDate(-2), "09:00"));
+const twinDone = await book("TEST-0007", at(manilaDate(-2), "09:10"), { staff: ADMIN });
+await q("update counseling_slots set state = 'attended' where id = $1", [twinDone]);
+const linked = await book("TEST-0008", at(manilaDate(-2), "09:20"));
+const other = await book("TEST-0008", at(manilaDate(-2), "09:30"), { staff: ADMIN });
+await q("update counseling_slots set state = 'attended' where id = $1", [other]);
+await q("insert into scholar_counseling_records (scholar_id_number, status, consulted_by, date_visited, slot_id) values ('TEST-0008', 'Regular', $1, $2, $3)", [ADMIN, manilaDate(-2), other]);
+await q("select public.consultation_auto_no_show()");
+check("11b a second booking on a day the scholar attended (with or without its Daily Record yet) is left alone", (await slot(twin)).state === "booked" && (await slot(linked)).state === "booked" && await notices("TEST-0007") === 0 && await notices("TEST-0008") === 0);
+
 // ── correcting a wrong one ──
 const mark = (uid, id, outcome) => attempt(uid, "select public.counseling_mark_slot($1, $2) r", [id, outcome]);
 check("12 another consultation staff member cannot correct it, and it cannot be marked No-show again", !(await mark(ADMIN, fresh, "attended")).ok && !(await mark(COUNSELOR, fresh, "no_show")).ok);

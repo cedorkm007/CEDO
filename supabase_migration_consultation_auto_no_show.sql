@@ -5,7 +5,8 @@
 --   * A booking that is not marked Attended when its schedule ends becomes No-show: morning bookings at 12:00 noon, afternoon bookings at 5:00 PM
 --     (Philippine time; a booking made for late in the day gets at least 1 hour after its start). A job checks every 5 minutes.
 --   * It does the same as pressing "No-show": the scholar can book again, is notified, and the history says it was marked automatically.
---   * A booking is LEFT ALONE when a Daily Record was already saved for that scholar on that day outside the appointment (they evidently came).
+--   * A booking is LEFT ALONE when the scholar evidently came that day: they have a Daily Record dated that day, or another appointment that day is marked Attended
+--     (for example two bookings for the same visit). Staff mark such a booking by hand.
 --   * A wrong automatic No-show can be corrected: the consultation staff member presses "They did attend", which marks it Attended.
 --   * OLD BOOKINGS: running this file marks the past bookings nobody marked as No-show WITHOUT notifying anyone. See them first with
 --     check_consultation_auto_no_show_readonly.sql.
@@ -54,7 +55,9 @@ begin
     from public.counseling_slots x
     where x.state = 'booked' and x.scholar_id_number is not null and x.starts_at < now() and public._consult_no_show_due(x.starts_at) <= now()
       and not exists (select 1 from public.scholar_counseling_records c
-                      where c.scholar_id_number = x.scholar_id_number and c.slot_id is null and c.date_visited = (x.starts_at at time zone 'Asia/Manila')::date)
+                      where c.scholar_id_number = x.scholar_id_number and c.date_visited = (x.starts_at at time zone 'Asia/Manila')::date)
+      and not exists (select 1 from public.counseling_slots o
+                      where o.scholar_id_number = x.scholar_id_number and o.state = 'attended' and (o.starts_at at time zone 'Asia/Manila')::date = (x.starts_at at time zone 'Asia/Manila')::date)
     order by x.starts_at
     for update of x skip locked
   loop
