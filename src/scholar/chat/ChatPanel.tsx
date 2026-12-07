@@ -325,6 +325,7 @@ function ChatPanel({ scholarIdNumber, onNavigate, onClose, initialConversation, 
           </div>
           <h2 className="text-[16px] font-bold text-[#062444]">{t(lang, "privacyTitle")}</h2>
           <p className="whitespace-pre-line rounded-xl border border-[#e6ecf5] bg-white p-4 text-[13.5px] leading-relaxed text-slate-700">{start.privacy_notice}</p>
+          <p data-testid="privacy-groups" className="whitespace-pre-line rounded-xl border border-[#e6ecf5] bg-white p-4 text-[13.5px] leading-relaxed text-slate-700">{t(lang, "privacyGroups")}</p>
           {error && <p role="alert" className="text-[13px] text-red-700">{error}</p>}
           <button type="button" disabled={busy} onClick={() => void accept()} className="w-full rounded-xl bg-[#F3BC00] px-4 py-3 text-[14px] font-extrabold text-[#062444] hover:bg-[#e0ac00] disabled:opacity-60">{t(lang, "privacyOk")}</button>
         </div>
