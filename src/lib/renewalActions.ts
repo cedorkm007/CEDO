@@ -16,7 +16,7 @@ export const NO_ROLES: ViewerRoles = { evaluator: false, gradesApprover: false, 
 export const hasRole = (v: ViewerRoles, r: StaffRole): boolean => (r === "evaluator" ? v.evaluator : r === "grades_approver" ? v.gradesApprover : r === "sdp_approver" ? v.sdpApprover : r === "documents_approver" ? !!v.documentsApprover : r === "consultation_staff" ? !!v.consultationStaff : v.divisionHead);
 
 /** What a button does: open the entered grades, the SDP reconsideration request or the Division Head's case of the scholar; start a consultation referral; or open the application. */
-export type ActionKey = "approve_grades" | "decide_sdp" | "decide_case" | "refer_consultation" | "refer_booking" | "open_application" | "decide_inc" | "mark_not_required" | "review_documents" | "endorse_status";
+export type ActionKey = "approve_grades" | "decide_sdp" | "decide_case" | "refer_consultation" | "refer_booking" | "change_staff" | "open_application" | "decide_inc" | "mark_not_required" | "review_documents" | "endorse_status";
 export interface NeededAction { key: ActionKey; role: StaffRole; label: string }
 
 /** Where one scholar stands for the term, as renewal_scholar_actions() reports it (null for a scholar it did not report). */
@@ -116,3 +116,7 @@ export function canReferForConsultation(row: Pick<ActionRowInput, "failed" | "dr
   return !["renewed", "removed", "late_declined", "late_pending", "returned", "ready_for_endorsement", "endorsed_for_approval", "awaiting_documents"].includes(facts.stage ?? "");
 }
 export const REFER_BOOKING_ACTION: NeededAction = { key: "refer_booking", role: "evaluator", label: "Refer for Consultation" };
+
+/** "Change consultation staff" on an APPLICATION with a booked consultation: the evaluator moves it to another staff member; the application itself is not returned or changed. Optional, like the referral. */
+export const canChangeConsultationStaff = (facts: ScholarActionFacts | null): boolean => !!facts?.recordId && !!facts.nextConsultation;
+export const CHANGE_STAFF_ACTION: NeededAction = { key: "change_staff", role: "evaluator", label: "Change consultation staff" };

@@ -22,7 +22,7 @@ end $$;
 
 alter table public.counseling_booking_history drop constraint if exists counseling_booking_history_action_check;
 alter table public.counseling_booking_history add constraint counseling_booking_history_action_check
-  check (action in ('booked', 'rescheduled', 'cancelled', 'no_show', 'attended', 'removed_by_staff', 'type_changed'));
+  check (action in ('booked', 'rescheduled', 'cancelled', 'no_show', 'attended', 'removed_by_staff', 'type_changed', 'staff_changed'));      -- 'staff_changed' belongs to the change-consultation-staff file; listed here too so running this file again never fails
 
 create or replace function public._consult_can_change_type()
 returns boolean language sql stable security definer set search_path = public as $$

@@ -3,7 +3,7 @@ import { useLiveReload } from "@/lib/liveUpdates";
 import { Download, RefreshCw, Search } from "lucide-react";
 import { ListPagination } from "@/app/components/PaginatedList";
 import { formatDateTime, termLabelOf } from "@/lib/renewal";
-import { canReferForConsultation, NO_ROLES, type NeededAction, neededActions, REFER_BOOKING_ACTION, type ScholarActionFacts, type ViewerRoles } from "@/lib/renewalActions";
+import { canChangeConsultationStaff, canReferForConsultation, CHANGE_STAFF_ACTION, NO_ROLES, type NeededAction, neededActions, REFER_BOOKING_ACTION, type ScholarActionFacts, type ViewerRoles } from "@/lib/renewalActions";
 import { FIRST_SUBTAB, GRADES_FILTER_OPTIONS, LIST_TAB_LABEL, SDP_FILTER_OPTIONS, SUBTABS, type RenewalListTab, type RenewalSubTab } from "@/lib/renewalTabs";
 import { fetchScholarActions, refreshScholarListStep, type ScholarListRow } from "../renewalScholarListApi";
 import {
@@ -24,6 +24,7 @@ import { RenewalSdpReconsiderationTab } from "./RenewalSdpReconsiderationTab";
 import { RenewalIncTab } from "./RenewalIncTab";
 import { ReasonDialog } from "./ReasonDialog";
 import { RenewalReferConsultationModal } from "./RenewalReferConsultationModal";
+import { ConsultationStaffEditor } from "../appointments/ConsultationStaffEditor";
 
 const INTRO: Record<RenewalListTab, string> = {
   applications: "The scholars who applied and are not renewed yet, by the grades of the semester the renewal looks at (worst case first: a scholar is in one sub-tab only). Late and returned applications are here too.",
@@ -64,6 +65,7 @@ export function RenewalListTab({ tab, schoolYear, term, refreshKey, viewer = NO_
   const [referBusy, setReferBusy] = useState<string | null>(null);
   const [marking, setMarking] = useState<RenewalListRow | null>(null);
   const [referBooking, setReferBooking] = useState<{ row: RenewalListRow; facts: ScholarActionFacts } | null>(null);
+  const [changingStaff, setChangingStaff] = useState<{ row: RenewalListRow; facts: ScholarActionFacts } | null>(null);
   const [actionError, setActionError] = useState("");
   // Renewed list: the "Enrollment confirmation" tick box of each scholar on the page, and the export window
   const [enroll, setEnroll] = useState<Record<string, EnrollmentState> | null>(null);
@@ -142,6 +144,7 @@ export function RenewalListTab({ tab, schoolYear, term, refreshKey, viewer = NO_
     if (a.key === "endorse_status") return;      // the consultation staff endorse it in the Consultation Tool, not here
     if (a.key === "mark_not_required") { setMarking(r); return; }
     if (a.key === "refer_booking") { setReferBooking({ row: r, facts: f }); return; }
+    if (a.key === "change_staff") { setChangingStaff({ row: r, facts: f }); return; }
     if (a.key === "refer_consultation") {
       setReferBusy(r.scholarIdNumber);
       const scholar = await fetchScholarInformationByIdNumber(r.scholarIdNumber);
@@ -171,6 +174,7 @@ export function RenewalListTab({ tab, schoolYear, term, refreshKey, viewer = NO_
     const list = neededActions(r, f);
     if (tab === "not_applied" && f && !f.recordId) list.push({ key: "mark_not_required", role: "evaluator", label: "Mark not required" });
     if (tab === "applications" && canReferForConsultation(r, f)) list.push(REFER_BOOKING_ACTION);
+    if (tab === "applications" && canChangeConsultationStaff(f)) list.push(CHANGE_STAFF_ACTION);
     return list;
   }, [tab]);
 
@@ -281,6 +285,11 @@ export function RenewalListTab({ tab, schoolYear, term, refreshKey, viewer = NO_
         <RenewalReferConsultationModal recordId={referBooking.facts.recordId as string} scholarName={referBooking.row.name}
           summary={[referBooking.row.failed > 0 ? `${referBooking.row.failed} failed subject${referBooking.row.failed === 1 ? "" : "s"}` : "", referBooking.row.drp > 0 ? `${referBooking.row.drp} DRP` : "", referBooking.row.inc > 0 ? "an INC" : ""].filter(Boolean).join(", ") + "."}
           onClose={() => setReferBooking(null)} onDone={() => { setReferBooking(null); onChanged?.(); void loadList(); }} />
+      )}
+      {changingStaff && (
+        <ModalShell title={`Change consultation staff: ${changingStaff.row.name}`} onClose={() => setChangingStaff(null)} wide>
+          <ConsultationStaffEditor recordId={changingStaff.facts.recordId as string} inDialog onChanged={() => { onChanged?.(); void loadList(); }} />
+        </ModalShell>
       )}
       {referring && <ReferralFormModal mode="create" scholar={referring} onClose={() => setReferring(null)} onDone={afterAct} />}
       {marking && (
