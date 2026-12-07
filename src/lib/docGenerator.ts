@@ -18,7 +18,7 @@ import {
 import { saveAs } from 'file-saver'
 import letterheadUrl from '@/imports/CEDO_Letterhead.png'
 
-// â”€â”€ Shared helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Shared helpers ───────────────────────────────────────────
 
 const MONTHS = [
   'January','February','March','April','May','June',
@@ -28,7 +28,7 @@ const MONTHS = [
 const FONT = 'Arial'
 
 // Letterhead image is 1121x173px in the source template, placed at
-// 6081713 x 941112 EMU (Ã·9525 = px) in the header.
+// 6081713 x 941112 EMU (÷9525 = px) in the header.
 const LOGO_WIDTH = 639
 const LOGO_HEIGHT = 99
 
@@ -98,14 +98,14 @@ function emptyParagraph(): Paragraph {
   return new Paragraph({ children: [new TextRun({ text: '', font: FONT })] })
 }
 
-// â”€â”€ 1. Accomplishment Report â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── 1. Accomplishment Report ─────────────────────────────────
 // Format: LGU-CDO Accomplishment Report Template_JO_Form3 (landscape A4)
 //
 // [Letterhead]
 // ACCOMPLISHMENT REPORT
 // [Month date-range, year]  (bold, underlined)
 // Table: NAME | NATURE OF WORK | ACCOMPLISHMENT REPORT
-//   â€” a single row per staff member. The ACCOMPLISHMENT REPORT cell holds a
+//   — a single row per staff member. The ACCOMPLISHMENT REPORT cell holds a
 //     numbered list; each numbered item has a bold heading followed by a
 //     plain-text description, all within the same cell (no extra rows).
 // Prepared by: ................................ Approved by:
@@ -120,7 +120,7 @@ export interface AccomplishmentItem {
 
 export interface AccomplishmentReportOptions {
   staffName: string
-  natureOfWork: string      // e.g. "Learning and Instructional Support" â€” printed in the NATURE OF WORK column
+  natureOfWork: string      // e.g. "Learning and Instructional Support" — printed in the NATURE OF WORK column
   staffItem: string         // printed on the line under the staff name (now: Position)
   staffPosition?: string    // printed on the line below that (now: Nature of Work)
   dateRange: string         // e.g. "July 1-15, 2025"
@@ -128,7 +128,7 @@ export interface AccomplishmentReportOptions {
 }
 
 export async function generateAccomplishmentReport(opts: AccomplishmentReportOptions): Promise<void> {
-  // Column widths (DXA) â€” exact match to the official template's table grid
+  // Column widths (DXA) — exact match to the official template's table grid
   const COL_NAME    = 3675
   const COL_NATURE  = 2625
   const COL_ACCOMP  = 9015
@@ -158,7 +158,7 @@ export async function generateAccomplishmentReport(opts: AccomplishmentReportOpt
         headerCell('ACCOMPLISHMENT REPORT', COL_ACCOMP),
       ],
     }),
-    // Single data row â€” no per-accomplishment rows are added
+    // Single data row — no per-accomplishment rows are added
     new TableRow({
       children: [
         cell(
@@ -236,7 +236,7 @@ export async function generateAccomplishmentReport(opts: AccomplishmentReportOpt
   saveAs(blob, `Accomplishment_Report_${opts.staffName.replace(/\s+/g,'_')}.docx`)
 }
 
-// â”€â”€ 2. Accomplishment History â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── 2. Accomplishment History ────────────────────────────────
 // Format: LGU-CDO Accomplishment Report Template_JO_Form3 (portrait A4)
 //
 // [Letterhead]
@@ -254,7 +254,7 @@ export interface AccomplishmentHistoryOptions {
 }
 
 export async function generateAccomplishmentHistory(opts: AccomplishmentHistoryOptions): Promise<void> {
-  // Column widths (DXA) â€” exact match to the official template's table grid
+  // Column widths (DXA) — exact match to the official template's table grid
   const COL_ACCOMP = 5944
   const COL_DATE   = 3544
   const TABLE_WIDTH = COL_ACCOMP + COL_DATE // 9488
@@ -317,7 +317,7 @@ export async function generateAccomplishmentHistory(opts: AccomplishmentHistoryO
   saveAs(blob, `Accomplishment_History_${opts.staffName.replace(/\s+/g,'_')}.docx`)
 }
 
-// â”€â”€ Helper: format a date range string for display â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Helper: format a date range string for display ─────────────
 export function formatDateRange(month: number, year: number, half: 'first' | 'second' | 'full'): string {
   const m = MONTHS[month]
   const daysInMonth = new Date(year, month + 1, 0).getDate()
@@ -326,8 +326,8 @@ export function formatDateRange(month: number, year: number, half: 'first' | 'se
   return `${m} 1-${daysInMonth}, ${year}`
 }
 
-// â”€â”€ 3. CTO Application â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-// PROVISIONAL layout â€” built from the standard CSC compensatory-time-off
+// ── 3. CTO Application ───────────────────────────────────────
+// PROVISIONAL layout — built from the standard CSC compensatory-time-off
 // request fields. Swap this for the official CEDO template once it's
 // supplied (see docs/FORMS_TEMPLATES.md).
 
@@ -374,10 +374,10 @@ export async function generateCTOForm(opts: CTOFormOptions): Promise<void> {
             labeledRow('Name of Employee', opts.staffName),
             labeledRow('Division', opts.division),
             labeledRow('Position', opts.position),
-            labeledRow('Date(s) Requested', opts.dateFrom === opts.dateTo ? opts.dateFrom : `${opts.dateFrom} â€“ ${opts.dateTo}`),
+            labeledRow('Date(s) Requested', opts.dateFrom === opts.dateTo ? opts.dateFrom : `${opts.dateFrom} – ${opts.dateTo}`),
             labeledRow('Day Type', opts.dayType),
             labeledRow('Total Day(s)', opts.totalDays),
-            labeledRow('Reason', opts.reason || 'â€”'),
+            labeledRow('Reason', opts.reason || '—'),
           ],
         }),
         emptyParagraph(), emptyParagraph(),
@@ -397,8 +397,8 @@ export async function generateCTOForm(opts: CTOFormOptions): Promise<void> {
   saveAs(blob, `CTO_Application_${opts.staffName.replace(/\s+/g,'_')}.docx`)
 }
 
-// â”€â”€ 4. Pass Slip â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-// PROVISIONAL layout â€” built from the standard CSC pass slip fields.
+// ── 4. Pass Slip ──────────────────────────────────────────────
+// PROVISIONAL layout — built from the standard CSC pass slip fields.
 // Swap this for the official CEDO template once it's supplied.
 
 export interface PassSlipFormOptions {
@@ -437,7 +437,7 @@ export async function generatePassSlipForm(opts: PassSlipFormOptions): Promise<v
             labeledRow('Date', opts.date),
             labeledRow('Time Out', opts.timeOut),
             labeledRow('Time In (expected)', opts.timeIn),
-            labeledRow('Purpose', opts.purpose || 'â€”'),
+            labeledRow('Purpose', opts.purpose || '—'),
           ],
         }),
         emptyParagraph(), emptyParagraph(),
@@ -454,15 +454,15 @@ export async function generatePassSlipForm(opts: PassSlipFormOptions): Promise<v
   saveAs(blob, `Pass_Slip_${opts.staffName.replace(/\s+/g,'_')}.docx`)
 }
 
-// â”€â”€ 5. Scholars Information Report â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── 5. Scholars Information Report ───────────────────────────
 // Milestone 4b. Unlike 1-4 above, this isn't reproducing a fixed
-// official template â€” it's a dynamic-width data table (landscape A4,
+// official template — it's a dynamic-width data table (landscape A4,
 // letterhead header, one row per scholar), closest in structure to
 // Accomplishment History's ACCOMPLISHMENTS | DATE table above, just with
 // a caller-supplied column set instead of two fixed columns. Column
 // labels/order/values are entirely supplied by the caller
 // (buildExportColumns() in ScholarsTab.tsx) so this function has no
-// knowledge of ScholarInformationRow, filters, or Supabase â€” it only
+// knowledge of ScholarInformationRow, filters, or Supabase — it only
 // lays out already-formatted string cells, the same separation of
 // concerns Accomplishment Report/History already keep from their own
 // callers.
@@ -473,7 +473,7 @@ export interface ScholarsInformationReportOptions {
   filePrefix?: string
   columns: string[]
   /**
-   * Relative width per column, same length/order as `columns` â€” e.g.
+   * Relative width per column, same length/order as `columns` — e.g.
    * passing 1.6 for the Name column and 1 for every other one mirrors
    * the Milestone 4a PDF export's own column-weighting exactly, so a
    * downloaded Word table reads with the same proportions as the PDF.
@@ -483,7 +483,7 @@ export interface ScholarsInformationReportOptions {
   rows: string[][]
   /** Display-formatted, e.g. "August 25, 2026, 3:45 PM". */
   generatedAt: string
-  /** e.g. "Filters: none" â€” the same describeAppliedFilters() output the PDF export's header block already uses, for a consistent "what this file does/doesn't include" summary across formats. */
+  /** e.g. "Filters: none" — the same describeAppliedFilters() output the PDF export's header block already uses, for a consistent "what this file does/doesn't include" summary across formats. */
   filtersSummary: string
 }
 
@@ -498,7 +498,7 @@ export async function generateScholarsInformationReport(opts: ScholarsInformatio
   const rawWidths = weights.map(w => (w / totalWeight) * TABLE_WIDTH)
   // Round every column except the last, then let the last absorb whatever
   // rounding remainder is left so the row still sums to exactly
-  // TABLE_WIDTH â€” docx expects a table's declared width to match its
+  // TABLE_WIDTH — docx expects a table's declared width to match its
   // columns' widths.
   const colWidths = rawWidths.map((w, i) =>
     i === rawWidths.length - 1
@@ -508,12 +508,12 @@ export async function generateScholarsInformationReport(opts: ScholarsInformatio
 
   const tableRows: TableRow[] = [
     new TableRow({
-      tableHeader: true, // repeats this row on every page â€” same convention as every other table above
+      tableHeader: true, // repeats this row on every page — same convention as every other table above
       children: opts.columns.map((label, i) => headerCell(label, colWidths[i])),
     }),
     ...opts.rows.map(row => new TableRow({
       children: row.map((value, i) => cell(
-        // Body text at 20 (10pt) rather than the usual 24 (12pt) default â€”
+        // Body text at 20 (10pt) rather than the usual 24 (12pt) default —
         // deliberate size step-down from the header, matching the same
         // header/body distinction the Milestone 4a PDF export already
         // makes for the same reason: up to 9 columns need to stay
@@ -565,9 +565,9 @@ export async function generateScholarsInformationReport(opts: ScholarsInformatio
   saveAs(blob, `${opts.filePrefix ?? 'Scholars_Information'}_${new Date().toISOString().slice(0, 10)}.docx`)
 }
 
-// â”€â”€ 5b. Financial Assistance Applicants Report â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── 5b. Financial Assistance Applicants Report ───────────────
 // Same dynamic-width table structure as Scholars Information Report
-// above â€” deliberately a separate function per this project's own
+// above — deliberately a separate function per this project's own
 // "one function per document type" convention (see the comment on the
 // Submission Monitoring Roster Report below), not a generalization of
 // that one, since Financial Assistance applicants are a distinct
@@ -625,7 +625,7 @@ export async function generateFinancialAssistanceReport(opts: FinancialAssistanc
           spacing: { after: 120 },
         }),
         new Paragraph({
-          children: [normal(`Generated ${opts.generatedAt} â€¢ ${opts.rows.length} applicant${opts.rows.length === 1 ? '' : 's'}`, 20)],
+          children: [normal(`Generated ${opts.generatedAt} • ${opts.rows.length} applicant${opts.rows.length === 1 ? '' : 's'}`, 20)],
           alignment: AlignmentType.CENTER,
           spacing: { after: 60 },
         }),
@@ -647,10 +647,10 @@ export async function generateFinancialAssistanceReport(opts: FinancialAssistanc
   saveAs(blob, `Financial_Assistance_Applicants_${new Date().toISOString().slice(0, 10)}.docx`)
 }
 
-// â”€â”€ 6. Submission Monitoring Roster Report â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── 6. Submission Monitoring Roster Report ───────────────────
 // Same dynamic-width table structure as Scholars Information Report
 // above (reused deliberately rather than generalizing that function's
-// hardcoded title/filename into a shared helper â€” this project's own
+// hardcoded title/filename into a shared helper — this project's own
 // convention here is one function per document type, matching Pass
 // Slip / Accomplishment Report / Accomplishment History / Scholars
 // Information each having their own function despite some layout
@@ -668,7 +668,7 @@ export interface SubmissionRosterReportOptions {
   columnWeights?: number[]
   rows: string[][]
   generatedAt: string
-  /** e.g. "Filters: Year Level = 3rd Year; Status = Needs Resubmission" â€” same convention as ScholarsInformationReportOptions.filtersSummary. */
+  /** e.g. "Filters: Year Level = 3rd Year; Status = Needs Resubmission" — same convention as ScholarsInformationReportOptions.filtersSummary. */
   filtersSummary: string
 }
 
@@ -721,7 +721,7 @@ export async function generateSubmissionRosterReport(opts: SubmissionRosterRepor
           spacing: { after: 120 },
         }),
         new Paragraph({
-          children: [normal(`Generated ${opts.generatedAt} â€¢ ${opts.rows.length} scholar${opts.rows.length === 1 ? '' : 's'}`, 20)],
+          children: [normal(`Generated ${opts.generatedAt} • ${opts.rows.length} scholar${opts.rows.length === 1 ? '' : 's'}`, 20)],
           alignment: AlignmentType.CENTER,
           spacing: { after: 60 },
         }),
@@ -743,12 +743,12 @@ export async function generateSubmissionRosterReport(opts: SubmissionRosterRepor
   saveAs(blob, `${opts.fileNamePrefix ?? 'Submission_Roster'}_${opts.activityName.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.docx`)
 }
 
-// â”€â”€ 7. Comprehensive Scholar Profile â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── 7. Comprehensive Scholar Profile ─────────────────────────
 // The Scholarship Program Information tab's per-scholar export: basic
 // info plus three subsystem sections (SDP, Formation Activities, Quest).
 // Unlike every report above, this is a single-entity, multi-section
 // document rather than one flat table, so it's built from scratch rather
-// than reusing generateScholarsInformationReport's table layout â€” but it
+// than reusing generateScholarsInformationReport's table layout — but it
 // still reuses the same low-level helpers (labeledRow, headerCell, cell,
 // normal, bold) already defined in this file. Kept generic (plain string
 // fields, no imported sead-specific types) to match this file's existing
@@ -819,32 +819,32 @@ export async function generateComprehensiveScholarProfile(opts: ComprehensiveSch
           rows: [
             labeledRow('Scholar ID', s.scholarIdNumber),
             labeledRow('Name', `${s.lastName}, ${s.firstName} ${s.middleName}`.trim()),
-            labeledRow('School', s.school || 'â€”'),
-            labeledRow('Program', s.course || 'â€”'),
-            labeledRow('Year Level', s.yearLevel || 'â€”'),
-            labeledRow('Status', s.status || 'â€”'),
-            labeledRow('Barangay', s.barangay || 'â€”'),
-            labeledRow('Birthday', s.birthday || 'â€”'),
-            labeledRow('Civil Status', s.civilStatus || 'â€”'),
-            labeledRow('Contact No.', s.contactNo || 'â€”'),
+            labeledRow('School', s.school || '—'),
+            labeledRow('Program', s.course || '—'),
+            labeledRow('Year Level', s.yearLevel || '—'),
+            labeledRow('Status', s.status || '—'),
+            labeledRow('Barangay', s.barangay || '—'),
+            labeledRow('Birthday', s.birthday || '—'),
+            labeledRow('Civil Status', s.civilStatus || '—'),
+            labeledRow('Contact No.', s.contactNo || '—'),
           ],
         }),
 
-        sectionHeading(`SDP â€” Completed Activities (${opts.sdpCompleted.length})`),
+        sectionHeading(`SDP — Completed Activities (${opts.sdpCompleted.length})`),
         ...simpleTable(
           ['Activity', 'Category', 'Sub-category', 'Date'], [3488, 2000, 2000, 2000],
-          opts.sdpCompleted.map(a => [a.activityName, a.category || 'â€”', a.subCategory || '-', a.date || 'â€”']),
+          opts.sdpCompleted.map(a => [a.activityName, a.category || '—', a.subCategory || '-', a.date || '—']),
           'No completed SDP activities.',
         ),
 
-        sectionHeading(`Formation Activities â€” Attended (${opts.formationAttended.length})`),
+        sectionHeading(`Formation Activities — Attended (${opts.formationAttended.length})`),
         ...simpleTable(
           ['Activity', 'Date', 'Venue'], [4288, 2400, 2800],
-          opts.formationAttended.map(a => [a.activityName, a.dateTime || 'â€”', a.venue || 'â€”']),
+          opts.formationAttended.map(a => [a.activityName, a.dateTime || '—', a.venue || '—']),
           'No formation activity attendance recorded.',
         ),
 
-        sectionHeading(`Quest â€” Subjects (${opts.questSubjects.length})`),
+        sectionHeading(`Quest — Subjects (${opts.questSubjects.length})`),
         ...simpleTable(
           ['Subject', 'Topics Completed', 'Score', 'Status'], [4488, 2400, 1400, 1200],
           opts.questSubjects.map(q => [q.subjectName, String(q.topicCount), `${q.percentage.toFixed(1)}%`, q.isCompleted ? 'Completed' : 'In Progress']),
