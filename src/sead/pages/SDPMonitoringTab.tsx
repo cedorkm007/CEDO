@@ -5,7 +5,7 @@ import QRCode from "qrcode";
 import {
   fetchAllSDPActivities, updateSDPActivity, deleteSDPActivity, createApprovedActivity,
   fetchAttendanceForActivity, fetchCreditHistory, type CreditHistoryEntry,
-  attachYearLevels, fetchSdpReconsidered, fetchAllScholarsSDPChecklist, fetchScholarsSdpCompliance, fetchSdpChecklistPage, fetchSdpAdvanced, fetchSdpChecklistRenewalPeriod, fetchSdpChecklistSummary, fetchSdpOwed, type SdpRenewalPeriod,
+  attachYearLevels, fetchSdpChecklistAll, fetchSdpExportExtras, fetchSdpReconsideredCount, fetchSdpReconsidered, fetchAllScholarsSDPChecklist, fetchScholarsSdpCompliance, fetchSdpChecklistPage, fetchSdpAdvanced, fetchSdpChecklistRenewalPeriod, fetchSdpChecklistSummary, fetchSdpOwed, type SdpRenewalPeriod,
   fetchAttendanceSession, enableAttendanceForActivity, addAttendanceVouchers, fetchAttendanceRoster,
   isSubCategorySupported, isDayLabelsSupported, type ChecklistSummary, type ChecklistSortKey, type SDPActivity, type SDPCategory, type SDPSubCategory, type SDPActivityType, type AttendanceEntry, type ScholarSdpCompliance,
   type AttendanceType, type AttendanceSession, type AttendanceCode, type AttendanceRosterEntry,
@@ -27,6 +27,10 @@ import { useUrlState } from "@/app/useUrlState";
 import { useSort, SortableTh } from "@/app/components/SortableTable";
 import { shortYear } from "@/lib/renewalTableView";
 import { compliedByReconsideration, RECONSIDERED_HINT, RECONSIDERED_NOTE } from "@/lib/sdpChecklistNote";
+import { CHECKLIST_EXPORT_COLUMNS, CHECKLIST_EXPORT_WEIGHTS, checklistExportRows, checklistFilePrefix, checklistFilterSummary, checklistSheet } from "@/lib/sdpChecklistExport";
+import { buildXlsx } from "@/lib/xlsxLite";
+import { exportTableAsPdf } from "../pdfTableExport";
+import { generateScholarsInformationReport } from "@/lib/docGenerator";
 import { ExportButton } from "@/app/components/ExportButtons";
 import { useRealtimeRefresh } from "@/app/useRealtimeRefresh";
 import { MonitorsSection } from "../components/MonitorsSection";
@@ -1270,7 +1274,7 @@ function CreditCell({ credits, owed = 0 }: { credits: number; owed?: number }) {
     : <span className="whitespace-nowrap text-[13.5px] font-medium tabular-nums text-slate-500">{credits}/{goal}</span>;
 }
 
-type ComplianceFilter = "all" | "complied" | "not_complied";
+type ComplianceFilter = "all" | "complied" | "not_complied" | "reconsidered";
 /** The year levels a scholar can be in (as saved on the scholar's record) for the Year level choice. */
 const CHECKLIST_YEAR_LEVELS = ["1st Year", "2nd Year", "3rd Year", "4th Year", "5th Year"] as const;
 /** "3rd Year" -> 3 (for sorting; no year level goes last). */
@@ -1285,8 +1289,8 @@ function ComplianceBadge({ row }: { row: ScholarSdpCompliance }) {
 }
 
 /** The small note under the Complied chip of such a row. */
-function ReconsideredNote() {
-  return <span className="mt-0.5 block text-[12px] font-medium leading-4 text-slate-600" title={RECONSIDERED_HINT}>{RECONSIDERED_NOTE}</span>;
+function ReconsideredNote({ hint = RECONSIDERED_HINT }: { hint?: string }) {
+  return <span className="mt-0.5 block text-[12px] font-medium leading-4 text-slate-600" title={hint}>{RECONSIDERED_NOTE}</span>;
 }
 
 const CHECKLIST_PAGE_SIZE = 50;
@@ -1415,6 +1419,21 @@ function ChecklistSection() {
     return () => { cancelled = true; };
   }, [serverPaging, chosen, yearLevel]);
 
+  // The number on the "Reconsideration approved" filter. The filter is offered only when the database can answer (its database update has been run).
+  const [reconCount, setReconCount] = useState<number | null>(null);
+  const [reconOffered, setReconOffered] = useState(false);
+  useEffect(() => {
+    if (!serverPaging || !chosen) return;
+    let cancelled = false;
+    setReconCount(null);
+    void fetchSdpReconsideredCount({ schoolYear: chosen.schoolYear, semester: chosen.term, yearLevel }).then(n => {
+      if (cancelled) return;
+      setReconCount(n);
+      if (n !== null) setReconOffered(true);
+    });
+    return () => { cancelled = true; };
+  }, [serverPaging, chosen, yearLevel]);
+
   // The earlier way (before the database update): everyone at once.
   const loadAll = useCallback(async () => {
     if (!chosen) { if (current.schoolYear === "") return; setFallbackRows([]); setLoading(false); return; }
@@ -1468,6 +1487,61 @@ function ChecklistSection() {
     return () => { cancelled = true; };
   }, [chosen, pagedIds]);
 
+  // Download the whole filtered list (not only the page shown), in the order on screen.
+  const [exporting, setExporting] = useState<"csv" | "pdf" | "word" | null>(null);
+  const [exportNote, setExportNote] = useState("");
+  const [exportError, setExportError] = useState("");
+  async function download(format: "csv" | "pdf" | "word") {
+    if (!chosen || exporting) return;
+    setExporting(format); setExportError(""); setExportNote("Reading the list…");
+    try {
+      let all = clientSorted;
+      if (serverPaging) {
+        const r = await fetchSdpChecklistAll(
+          { schoolYear: chosen.schoolYear, semester: chosen.term, search, filter, yearLevel, sortKey: sortState.key as ChecklistSortKey | null, sortDir: sortState.direction },
+          (done, count) => setExportNote(`Reading the list… ${done.toLocaleString()} of ${count.toLocaleString()}`));
+        if (!r.ok) throw new Error(r.error);
+        all = r.rows;
+      }
+      if (all.length === 0) throw new Error("There are no scholars in this list.");
+      const extras = await fetchSdpExportExtras(chosen.schoolYear, chosen.term, all.map(s => s.scholarIdNumber));
+      if (!extras.ok) throw new Error(extras.error);
+      setExportNote("Making the file…");
+      const rows = checklistExportRows(all, {
+        reconsidered: extras.reconsidered, owed: extras.owed, hasResult: !legacy,
+        advanced: new Map([...advanced].map(([id, p]) => [id, `${termLabel(p.semester)} ${p.schoolYear}`])),
+      });
+      const semester = `${termLabel(chosen.term)} ${chosen.schoolYear}`;
+      const contents = checklistFilterSummary({ semester, filter, yearLevel, search });
+      const prefix = checklistFilePrefix(chosen.schoolYear, chosen.term, filter);
+      const generatedAt = new Date().toLocaleString();
+      if (format === "csv") {
+        const bytes = await buildXlsx(checklistSheet(rows, contents, generatedAt));
+        const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+        const a = document.createElement("a");
+        a.href = url; a.download = `${prefix}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+        document.body.appendChild(a); a.click(); a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } else if (format === "pdf") {
+        await exportTableAsPdf<string[]>({
+          title: "SDP Checklist", rows, filtersSummary: contents, filenamePrefix: prefix,
+          columns: CHECKLIST_EXPORT_COLUMNS.map((label, i) => ({ label, weight: CHECKLIST_EXPORT_WEIGHTS[i], value: (r: string[]) => r[i] })),
+        });
+      } else {
+        await generateScholarsInformationReport({
+          title: "SDP CHECKLIST", filePrefix: prefix, columns: [...CHECKLIST_EXPORT_COLUMNS], columnWeights: CHECKLIST_EXPORT_WEIGHTS, rows, generatedAt, filtersSummary: contents,
+        });
+      }
+      setExportNote(`Downloaded ${rows.length.toLocaleString()} scholar${rows.length === 1 ? "" : "s"}.`);
+    } catch (e) {
+      setExportNote("");
+      setExportError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setExporting(null);
+    }
+  }
+  useEffect(() => { setExportNote(""); setExportError(""); }, [search, filter, yearLevel, effectiveKey]);
+
   return (
     <div>
       <p className="text-sm text-slate-600 mb-4">Each scholar's SDP credits and whether they <strong>complied</strong> in the chosen semester: at least 3 credits in each of the 3 categories, counting credit carried over from earlier semesters. Summer has no SDP requirement. A scholar whose <strong>SDP reconsideration was approved</strong> also counts as complied (marked “Reconsideration approved”), even with fewer credits; the credits that were lacking are added to the next semester.</p>
@@ -1513,7 +1587,8 @@ function ChecklistSection() {
             ["all", `All (${shown(counts.all)})`],
             ["complied", `Complied (${shown(counts.complied)})`],
             ["not_complied", `Not complied (${shown(counts.notComplied)})`],
-          ] as const).map(([value, label]) => (
+            ...(serverPaging && reconOffered ? [["reconsidered", `Reconsideration approved (${shown(reconCount)})`] as const] : []),
+          ] as ReadonlyArray<readonly [ComplianceFilter, string]>).map(([value, label]) => (
             <button key={value} onClick={() => setFilter(value)} aria-pressed={filter === value}
               className={`text-[13px] font-semibold px-3 py-1.5 rounded-md ${filter === value ? "bg-[#062444] text-white" : "text-slate-600 hover:bg-white"}`}>
               {label}
@@ -1529,6 +1604,14 @@ function ChecklistSection() {
         </label>
         </div>
       )}
+      <div className="mb-4 flex flex-wrap items-center gap-2" data-testid="sdp-checklist-export">
+        <span className="text-[13px] font-semibold text-slate-700">Download this list</span>
+        <ExportButton format="csv" label="Spreadsheet" busyLabel="Preparing…" busy={exporting === "csv"} disabled={exporting !== null || loading || matchCount === 0} onClick={() => void download("csv")} />
+        <ExportButton format="word" busyLabel="Preparing…" busy={exporting === "word"} disabled={exporting !== null || loading || matchCount === 0} onClick={() => void download("word")} />
+        <ExportButton format="pdf" busyLabel="Preparing…" busy={exporting === "pdf"} disabled={exporting !== null || loading || matchCount === 0} onClick={() => void download("pdf")} />
+        {exportNote && <span role="status" className="text-[13px] text-slate-600">{exportNote}</span>}
+        {exportError && <span role="alert" className="text-[13px] text-red-700">Could not download: {exportError}</span>}
+      </div>
       {legacy && (
         <p role="status" className="text-[13.5px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-4">
           Showing credits only, for the current period. The Complied / Not complied result needs the latest database update{error ? ` (${error})` : ""}.
@@ -1598,7 +1681,8 @@ function ChecklistSection() {
                   {!legacy && (
                     <td className={CHK_TD}>
                       <ComplianceBadge row={s} />
-                      {compliedByReconsideration(s, reconsidered, owed) && <ReconsideredNote />}
+                      {compliedByReconsideration(s, reconsidered, owed) ? <ReconsideredNote />
+                        : filter === "reconsidered" && reconsidered.has(s.scholarIdNumber) && <ReconsideredNote hint="This scholar's SDP reconsideration for this semester was approved." />}
                     </td>
                   )}
                   <td className={`${CHK_TD} text-center`}>
@@ -1637,7 +1721,8 @@ function ChecklistSection() {
               ))}
             </dl>
             <div className="mt-2.5 flex items-center justify-between gap-3">
-              {!legacy ? <div><ComplianceBadge row={s} />{compliedByReconsideration(s, reconsidered, owed) && <ReconsideredNote />}</div> : <span />}
+              {!legacy ? <div><ComplianceBadge row={s} />{compliedByReconsideration(s, reconsidered, owed) ? <ReconsideredNote />
+                        : filter === "reconsidered" && reconsidered.has(s.scholarIdNumber) && <ReconsideredNote hint="This scholar's SDP reconsideration for this semester was approved." />}</div> : <span />}
               <HistoryButton name={s.name} onClick={() => setViewingScholar({ scholarIdNumber: s.scholarIdNumber, name: s.name })} />
             </div>
           </li>

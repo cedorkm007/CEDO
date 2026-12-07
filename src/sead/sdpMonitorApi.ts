@@ -459,7 +459,7 @@ export async function attachYearLevels(rows: ScholarSdpCompliance[]): Promise<vo
   for (const r of rows) if (!r.yearLevel) r.yearLevel = map.get(r.scholarIdNumber) ?? "";
 }
 
-export type ChecklistFilter = "all" | "complied" | "not_complied";
+export type ChecklistFilter = "all" | "complied" | "not_complied" | "reconsidered";
 export type ChecklistSortKey = "scholarIdNumber" | "name" | "year" | "communityService" | "communityVolunteerism" | "formationProgram" | "result";
 export interface ChecklistPageQuery {
   schoolYear: string; semester: string; search: string; filter: ChecklistFilter;
@@ -503,6 +503,54 @@ export async function fetchSdpChecklistSummary(period: { schoolYear: string; sem
   if (error || !data) return { ok: false, error: error?.message ?? "No answer" };
   const r = data as Record<string, unknown>;
   return { ok: true, summary: { total: Number(r.total ?? 0), complied: Number(r.complied ?? 0), notComplied: Number(r.not_complied ?? 0), applicable: r.applicable !== false } };
+}
+
+/**
+ * How many scholars of the semester have an APPROVED SDP reconsideration (the number on that filter button). Null = not available: the database update
+ * supabase_migration_sdp_checklist_reconsidered_filter.sql has not been run, so the filter is not offered.
+ */
+export async function fetchSdpReconsideredCount(period: { schoolYear: string; semester: string; yearLevel?: string }): Promise<number | null> {
+  const { data, error } = await supabase.rpc("scholars_sdp_reconsidered_count", { p_school_year: period.schoolYear, p_semester: period.semester, ...(period.yearLevel ? { p_year_level: period.yearLevel } : {}) });
+  return error || data == null ? null : Number(data);
+}
+
+/** The largest page the database gives (scholars_sdp_checklist_page). */
+const CHECKLIST_EXPORT_PAGE = 200;
+
+/** EVERY row that matches the filters, in the order on screen (for a download), read page by page. `onProgress` gets how many are read so far. */
+export async function fetchSdpChecklistAll(q: Omit<ChecklistPageQuery, "page" | "pageSize">, onProgress?: (done: number, total: number) => void): Promise<{ ok: true; rows: ScholarSdpCompliance[] } | { ok: false; error: string }> {
+  const bySid = new Map<string, ScholarSdpCompliance>();
+  for (let page = 1; ; page++) {
+    const r = await fetchSdpChecklistPage({ ...q, page, pageSize: CHECKLIST_EXPORT_PAGE });
+    if (!r.ok) return { ok: false, error: r.error };
+    for (const row of r.rows) bySid.set(row.scholarIdNumber, row);
+    onProgress?.(bySid.size, r.total);
+    if (r.rows.length < CHECKLIST_EXPORT_PAGE || page * CHECKLIST_EXPORT_PAGE >= r.total) break;
+  }
+  return { ok: true, rows: [...bySid.values()] };
+}
+
+/**
+ * The added credits and the approved reconsiderations of a whole downloaded list. Unlike the on-screen questions, a failure is reported instead of being read as "nobody",
+ * so a file never shows a wrong number of credits needed.
+ */
+export async function fetchSdpExportExtras(schoolYear: string, semester: string, ids: string[]): Promise<
+  { ok: true; owed: Awaited<ReturnType<typeof fetchSdpOwed>>; reconsidered: Set<string> } | { ok: false; error: string }> {
+  const owed: Awaited<ReturnType<typeof fetchSdpOwed>> = new Map();
+  const reconsidered = new Set<string>();
+  for (let i = 0; i < ids.length; i += 500) {      // an answer holds at most 1,000 rows
+    const part = ids.slice(i, i + 500);
+    const args = { p_school_year: schoolYear, p_semester: semester, p_ids: part };
+    const [o, r] = await Promise.all([supabase.rpc("scholars_sdp_extra_required_for", args), supabase.rpc("scholars_sdp_reconsidered", args)]);
+    if (o.error && !isMissingFunction(o.error)) return { ok: false, error: o.error.message };
+    if (r.error && !isMissingFunction(r.error)) return { ok: false, error: r.error.message };
+    const owedRows = o.error ? [...(await fetchSdpOwed(schoolYear, semester, part))].map(([id, v]) => ({ scholar_id_number: id, community_service: v.communityService, community_volunteerism: v.communityVolunteerism, formation_program: v.formationProgram })) : (o.data ?? []);
+    for (const x of owedRows as { scholar_id_number: string; community_service: number; community_volunteerism: number; formation_program: number }[]) {
+      owed.set(String(x.scholar_id_number), { communityService: Number(x.community_service) || 0, communityVolunteerism: Number(x.community_volunteerism) || 0, formationProgram: Number(x.formation_program) || 0 });
+    }
+    for (const x of (r.data ?? []) as { scholar_id_number: string }[]) reconsidered.add(String(x.scholar_id_number));
+  }
+  return { ok: true, owed, reconsidered };
 }
 
 /** Paginated via .range() because scholars_sdp_checklist() returns one row per scholar — PostgREST caps any single response (RPCs included) at 1000 rows, well under this project's scholar count. */
