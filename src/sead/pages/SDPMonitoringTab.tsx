@@ -1323,7 +1323,7 @@ const CHK_TD = "px-2.5 py-2.5 align-middle";
 // A line down the left edge of a cell: it separates the three credit columns. Drawn this way (not a table border) so it stays with the frozen header.
 const CHK_LINE = "relative before:pointer-events-none before:absolute before:-top-px before:bottom-0 before:left-0 before:w-px before:bg-slate-300 before:content-['']";
 // A wide list: the spare room goes around the credit columns, not beside the names.
-const CHK_AFTER_CREDITS = "@min-[1060px]:pl-16";
+const CHK_AFTER_CREDITS = "@min-[1080px]:pl-20";
 const CHK_MONO = { fontFamily: "'DM Mono', ui-monospace, monospace" } as const;
 
 /** The small icon button of a row that opens the scholar's SDP history window. */
@@ -1726,11 +1726,11 @@ function ChecklistSection() {
           <colgroup>
             <col className="hidden @min-[940px]:table-column" style={{ width: 112 }} />
             <col />
-            <col className="w-[76px] @min-[1060px]:w-[118px]" />
+            <col className="w-[76px] @min-[1080px]:w-[118px]" />
             <col style={{ width: 118 }} />
             <col style={{ width: 118 }} />
             <col style={{ width: 118 }} />
-            {!legacy && <col className="w-[150px] @min-[1060px]:w-[210px]" />}
+            {!legacy && <col className="w-[150px] @min-[1080px]:w-[210px]" />}
             <col style={{ width: 72 }} />
           </colgroup>
           <thead className="z-10 bg-[#f8fafd] md:sticky [&>tr:last-child>th]:shadow-[inset_0_-1px_0_#dbe3ee]" style={{ top: "var(--tool-frozen-bottom, 0px)" }}>

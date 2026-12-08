@@ -3732,7 +3732,8 @@ export default function App() {
             (no browser available in this sandbox) — flagging clearly
             rather than claiming stronger confirmation than a static
             review can actually provide. */}
-        <div className="w-full max-w-[68rem] mx-auto md:mr-0 md:ml-[max(0px,calc((100vw-68rem)/2-16rem))] px-4 pb-12" style={{paddingTop:"4.5rem"}}>
+        {/* One exception: SDP Monitoring may reach further to the right (its checklist needs room between the credit columns). The left edge stays where it is on every page. */}
+        <div className={`w-full ${page==="sdpMonitoring" ? "max-w-[75rem]" : "max-w-[68rem]"} mx-auto md:mr-0 md:ml-[max(0px,calc((100vw-68rem)/2-16rem))] px-4 pb-12`} style={{paddingTop:"4.5rem"}}>
           {page==="home" && <HomePage user={currentUser} tasks={myTasks} leaveRequests={leaveRequests} allUsers={users} onSubmitLeave={handleSubmitLeave} onRetractLeave={handleRetractLeave} onEvidenceSubmit={handleEvidenceSubmit} accomplishmentLogs={accomplishmentLogs} onAddAccomplishment={handleAddAccomplishment}/>}
           {page==="profile" && <ProfilePage user={currentUser} onUpdate={handleUpdateProfile}/>}
           {page==="tasks" && <MyTasksPage tasks={myTasks} onUpdateTasks={handleUpdateMyTasks}/>}
