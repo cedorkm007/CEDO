@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Search, History, X, AlertTriangle, CheckCircle2, ChevronDown, ChevronUp } from "lucide-react";
 import {
   fetchRequiredCreditsOptions, fetchRequiredCreditsPage, fetchRequiredCreditsIds, applyRequiredCredits, fetchRequiredCreditsHistory, fetchRequiredCreditsBatches,
@@ -106,6 +106,7 @@ export function RequiredCreditsSection() {
   const [history, setHistory] = useState<{ id: string; name: string } | null>(null);
   const [batches, setBatches] = useState<RequiredCreditsBatch[] | null>(null);
   const [showBatches, setShowBatches] = useState(false);
+  const [openReasons, setOpenReasons] = useState<ReadonlySet<string>>(() => new Set());   // the rows whose reason is opened
   const requestId = useRef(0);
 
   useEffect(() => {
@@ -157,6 +158,7 @@ export function RequiredCreditsSection() {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const pageIds = rows.map(r => r.scholarIdNumber);
   const allOnPage = pageIds.length > 0 && pageIds.every(id => selected.has(id));
+  const toggleReason = (id: string) => setOpenReasons(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const toggleOne = (id: string) => setSelected(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const togglePage = () => setSelected(s => { const n = new Set(s); if (allOnPage) pageIds.forEach(id => n.delete(id)); else pageIds.forEach(id => n.add(id)); return n; });
   const useSelected = target === "selected" && selected.size > 0;
@@ -306,7 +308,7 @@ export function RequiredCreditsSection() {
             <col style={{ width: 112 }} />
             <col style={{ width: 112 }} />
             <col style={{ width: 112 }} />
-            <col style={{ width: 170 }} />
+            <col style={{ width: 108 }} />
             <col style={{ width: 56 }} />
           </colgroup>
           <thead className="z-10 bg-[#f8fafd] @min-[840px]:sticky [&>tr:last-child>th]:shadow-[inset_0_-1px_0_#dbe3ee]" style={{ top: "var(--tool-frozen-bottom, 0px)" }}>
@@ -328,17 +330,34 @@ export function RequiredCreditsSection() {
           </thead>
           <tbody>
             {rows.map(r => (
-              <tr key={r.scholarIdNumber} className="border-t border-[#e6ecf5]">
+              <Fragment key={r.scholarIdNumber}>
+              <tr className="border-t border-[#e6ecf5]">
                 <td className={TD}><input type="checkbox" checked={selected.has(r.scholarIdNumber)} onChange={() => toggleOne(r.scholarIdNumber)} aria-label={`Tick ${r.name}`} className="h-4 w-4 accent-[#062444]" /></td>
                 <td className={TD}><span className="block font-semibold text-[#062444]">{r.name}</span><span className="block text-[12px] text-slate-600" style={{ fontFamily: "'DM Mono', ui-monospace, monospace" }}>{r.scholarIdNumber}</span></td>
                 <td className={`${TD} whitespace-nowrap`} title={r.yearLevel || undefined}>{shortYear(r.yearLevel)}</td>
                 {CATS.map(c => <td key={c} className={TD}><Cell row={r} cat={c} /></td>)}
-                <td className={`${TD} max-w-[16rem] text-[12.5px] text-slate-700`}>{r.reason || <span className="text-slate-400">—</span>}</td>
+                <td className={TD}>
+                  {r.reason ? (
+                    <button type="button" onClick={() => toggleReason(r.scholarIdNumber)} aria-expanded={openReasons.has(r.scholarIdNumber)} aria-label={`${openReasons.has(r.scholarIdNumber) ? "Hide" : "Show"} the reason for ${r.name}`} data-testid="required-reason-toggle"
+                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-[#e6ecf5] bg-white px-2 py-1 text-[12.5px] font-semibold text-[#0077b6] hover:bg-[#e8f3fa]">
+                      {openReasons.has(r.scholarIdNumber) ? "Hide" : "View"}
+                      {openReasons.has(r.scholarIdNumber) ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+                    </button>
+                  ) : <span className="text-slate-400">—</span>}
+                </td>
                 <td className={TD}>
                   <button type="button" onClick={() => setHistory({ id: r.scholarIdNumber, name: r.name })} title="View the history of changes" aria-label={`View the required credits history of ${r.name}`}
                     className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#0077b6] hover:bg-[#e8f3fa]"><History size={17} aria-hidden="true" /></button>
                 </td>
               </tr>
+              {r.reason && openReasons.has(r.scholarIdNumber) && (
+                <tr data-testid="required-reason-row">
+                  <td colSpan={8} className="px-2.5 pb-3 pt-0">
+                    <p className="ml-11 rounded-lg bg-[#f8fafd] px-3 py-2 text-[13px] leading-relaxed text-slate-800"><span className="font-semibold text-[#062444]">Reason:</span> <span className="whitespace-pre-line break-words">{r.reason}</span></p>
+                  </td>
+                </tr>
+              )}
+              </Fragment>
             ))}
             {!loading && rows.length === 0 && !error && <tr><td colSpan={8} className="px-4 py-8 text-center text-[13.5px] text-slate-500">No scholars match this filter.</td></tr>}
             {loading && rows.length === 0 && <tr><td colSpan={8} className="px-4 py-8 text-center text-[13.5px] text-slate-500">Loading…</td></tr>}

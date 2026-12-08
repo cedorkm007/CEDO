@@ -45,4 +45,8 @@ test("arranged like the SDP Checklist: Semester beside the view buttons; 'All' a
   const head = between("<thead", "</thead>");
   assert.ok(head.includes("@min-[840px]:sticky") && head.includes('top: "var(--tool-frozen-bottom, 0px)"') && head.includes("SDP credits needed") && s.includes("@min-[840px]:overflow-clip"));
 });
+test("the reason in the list is a dropdown: closed until clicked, then it opens in full under the scholar's row", () => {
+  assert.ok(sec.includes('data-testid="required-reason-toggle"') && sec.includes("aria-expanded={openReasons.has(r.scholarIdNumber)}"));
+  assert.ok(sec.includes("{r.reason && openReasons.has(r.scholarIdNumber) && (") && sec.includes('data-testid="required-reason-row"'));
+});
 console.log(`\n${passed} passed`);
