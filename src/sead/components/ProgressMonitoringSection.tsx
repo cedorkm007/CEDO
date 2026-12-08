@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Camera, CheckCircle2, ChevronLeft, ChevronRight, Eye, Loader2, MapPin, RefreshCw, Search, X, XCircle } from "lucide-react";
-import { ToolHeaderTabs, ToolTabs } from "@/app/components/ToolHeader";
+import { AlertTriangle, Camera, CheckCircle2, Eye, Loader2, MapPin, RefreshCw, Search, X, XCircle } from "lucide-react";
+import { ToolHeaderBesideViews, ToolHeaderTabs, ToolTabs } from "@/app/components/ToolHeader";
+import { ListPagination } from "@/app/components/PaginatedList";
 import {
   PROGRESS_PAGE_SIZE, approveProgress, fetchProgressActivities, fetchProgressCounts, fetchProgressList, fetchProgressPictureUrl, mapLink, rejectProgress,
   type ProgressCounts, type ProgressRow, type ProgressStatus,
@@ -8,6 +9,8 @@ import {
 
 type StatusFilter = ProgressStatus | "all";
 const REFRESH_MS = 30_000;
+const TH = "whitespace-nowrap px-2.5 py-2.5 text-left text-[13px] font-medium text-slate-600";
+const TD = "px-2.5 py-2.5 align-middle";
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-US", { timeZone: "Asia/Manila", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "—");
 
@@ -136,46 +139,57 @@ export function ProgressMonitoringSection() {
   }
 
   const pages = Math.max(1, Math.ceil(total / PROGRESS_PAGE_SIZE));
-  // "All" first, as in every tool; the red number is what still waits for an answer.
+  // "All" first, as in every tool, and it always says how many; another tab says it while it is being viewed. The red number is what still waits for an answer.
   const tabs = useMemo(() => ([
-    { key: "all" as const, label: "All" },
+    { key: "all" as const, label: `All (${counts.pending + counts.approved + counts.rejected})` },
     { key: "pending" as const, label: "Waiting", badge: counts.pending },
-    { key: "approved" as const, label: `Approved (${counts.approved})` },
-    { key: "rejected" as const, label: `Rejected (${counts.rejected})` },
-  ]), [counts]);
+    { key: "approved" as const, label: status === "approved" ? `Approved (${counts.approved})` : "Approved" },
+    { key: "rejected" as const, label: status === "rejected" ? `Rejected (${counts.rejected})` : "Rejected" },
+  ]), [counts, status]);
 
   return (
     <div>
+      {/* Arranged like the SDP Checklist: the activity choice beside the view buttons; the tabs, search and Refresh in the frozen top. */}
+      <ToolHeaderBesideViews>
+        <label className="flex min-w-[21rem] flex-1 items-center justify-end gap-2 text-[13px] font-semibold text-slate-700">
+          Activity
+          <select value={activityId} onChange={e => { setActivityId(e.target.value); setPage(0); }} aria-label="Activity" className="min-w-0 max-w-[22rem] flex-1 rounded-lg border border-[#e6ecf5] bg-white px-2.5 py-1.5 text-[13px] font-normal text-[#062444]">
+            <option value="">All activities with progress monitoring</option>
+            {activities.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+        </label>
+      </ToolHeaderBesideViews>
+      {/* The space under the line is part of the frozen top, so the table header below it does not move when scrolling starts. */}
       <ToolHeaderTabs>
-        <ToolTabs label="Show" value={status} onChange={key => { setStatus(key); setPage(0); }} tabs={tabs} />
-      </ToolHeaderTabs>
-      <div className="mb-3 flex flex-wrap gap-2">
-        <div className="relative min-w-[220px] flex-1">
-          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name or Scholar ID" aria-label="Search by name or Scholar ID"
-            className="w-full rounded-lg border border-[#062444]/20 py-2.5 pl-9 pr-3 text-[14px] outline-none focus:border-[#0088cc]" />
+        <div className="pb-3">
+          <ToolTabs<StatusFilter> label="Show" value={status} onChange={key => { setStatus(key); setPage(0); }} tabs={tabs}>
+            <div className="flex min-w-[min(22rem,100%)] flex-1 items-center gap-2 py-1.5">
+              <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-[#e6ecf5] bg-white px-3 py-2">
+                <Search size={15} className="shrink-0 text-slate-500" aria-hidden="true" />
+                <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name or Scholar ID…" aria-label="Search by name or Scholar ID" className="w-full min-w-0 text-sm outline-none" />
+              </div>
+              <button type="button" onClick={() => void load()} aria-label="Refresh" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#e6ecf5] bg-white px-3 py-2 text-[13px] font-semibold text-[#062444] hover:bg-[#f7f9fc]"><RefreshCw size={14} aria-hidden="true" /> Refresh</button>
+            </div>
+          </ToolTabs>
         </div>
-        <select value={activityId} onChange={e => { setActivityId(e.target.value); setPage(0); }} aria-label="Activity" className="min-w-[200px] rounded-lg border border-[#062444]/20 px-3 py-2.5 text-[14px] outline-none focus:border-[#0088cc]">
-          <option value="">All activities with progress monitoring</option>
-          {activities.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-        </select>
-        <button onClick={() => void load()} aria-label="Refresh" className="inline-flex items-center gap-1.5 rounded-lg border border-[#062444]/25 px-3 py-1.5 text-[14px] font-semibold text-[#062444]"><RefreshCw size={14} /> Refresh</button>
-      </div>
+      </ToolHeaderTabs>
 
       {note && <p role="status" className="mb-3 rounded-lg border border-[#0088cc]/30 bg-[#eef6fc] px-3 py-2 text-[14px] text-[#062444]">{note}</p>}
       {error && <p role="alert" className="mb-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-[14px] text-red-700"><AlertTriangle size={15} className="mt-0.5 shrink-0" />{error}</p>}
 
-      <div className="overflow-x-auto rounded-xl border border-[#e6ecf5]">
-        <table className="w-full text-[14px]">
-          <thead className="bg-[#f7f9fc] text-left text-slate-700">
-            <tr>
-              <th className="px-3 py-2.5 font-bold">Scholar ID</th>
-              <th className="px-3 py-2.5 font-bold">Name</th>
-              <th className="px-3 py-2.5 font-bold">School</th>
-              <th className="px-3 py-2.5 font-bold">Program</th>
-              <th className="px-3 py-2.5 font-bold">Activity</th>
-              <th className="px-3 py-2.5 font-bold">View image</th>
-              <th className="px-3 py-2.5 font-bold">{status === "pending" ? "Approve / Reject" : "Status"}</th>
+      {/* A wide list: the column names stay frozen under the tabs. A narrow one scrolls sideways instead. */}
+      <div className="@container">
+      <div className="relative overflow-x-auto rounded-2xl border border-[#e6ecf5] bg-white @min-[900px]:overflow-clip">
+        <table className="w-full border-collapse text-left text-[13.5px] text-slate-900" aria-busy={loading}>
+          <thead className="z-10 bg-[#f8fafd] @min-[900px]:sticky [&>tr>th]:shadow-[inset_0_-1px_0_#dbe3ee]" style={{ top: "var(--tool-frozen-bottom, 0px)" }}>
+            <tr className="bg-[#f8fafd]">
+              <th className={TH}>Scholar ID</th>
+              <th className={TH}>Name</th>
+              <th className={TH}>School</th>
+              <th className={TH}>Program</th>
+              <th className={TH}>Activity</th>
+              <th className={TH}>View image</th>
+              <th className={TH}>{status === "pending" ? "Approve / Reject" : "Status"}</th>
             </tr>
           </thead>
           <tbody>
@@ -184,14 +198,14 @@ export function ProgressMonitoringSection() {
               <tr><td colSpan={7} className="px-3 py-10 text-center text-slate-600"><Camera className="mx-auto mb-2 opacity-40" />{status === "pending" ? "No pictures are waiting for approval." : "No pictures here."}</td></tr>
             )}
             {!loading && rows.map(r => (
-              <tr key={r.id} className="border-t border-[#f0f3f8] align-middle">
-                <td className="whitespace-nowrap px-3 py-2.5 font-semibold text-[#062444]">{r.scholarIdNumber}</td>
-                <td className="px-3 py-2.5 text-slate-900">{r.scholarName}</td>
-                <td className="px-3 py-2.5 text-slate-800">{r.school || "—"}</td>
-                <td className="px-3 py-2.5 text-slate-800">{r.program || "—"}</td>
-                <td className="px-3 py-2.5 text-slate-800">{r.activityName}<span className="block text-[12.5px] text-slate-600">{when(r.submittedAt)}</span></td>
-                <td className="px-3 py-2.5"><button onClick={() => setViewing(r)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#0077b6]/40 px-3 py-1.5 text-[13.5px] font-semibold text-[#0077b6] hover:bg-[#eef6fc]"><Eye size={14} /> View</button></td>
-                <td className="px-3 py-2.5">
+              <tr key={r.id} className="border-t border-[#f0f3f8] hover:bg-[#f4f7fb]">
+                <td className={`${TD} whitespace-nowrap text-[13px] tabular-nums text-slate-700`} style={{ fontFamily: "'DM Mono', ui-monospace, monospace" }}>{r.scholarIdNumber}</td>
+                <td className={`${TD} font-medium text-[#062444]`}>{r.scholarName}</td>
+                <td className={`${TD} text-slate-800`}>{r.school || "—"}</td>
+                <td className={`${TD} text-slate-800`}>{r.program || "—"}</td>
+                <td className={`${TD} text-slate-800`}>{r.activityName}<span className="block text-[12.5px] text-slate-600">{when(r.submittedAt)}</span></td>
+                <td className={TD}><button onClick={() => setViewing(r)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#0077b6]/40 px-3 py-1.5 text-[13.5px] font-semibold text-[#0077b6] hover:bg-[#eef6fc]"><Eye size={14} /> View</button></td>
+                <td className={TD}>
                   {r.status === "pending" ? (
                     <div className="flex gap-1.5">
                       <button onClick={() => void approve(r)} disabled={busy} className="rounded-lg bg-green-700 px-3 py-1.5 text-[13.5px] font-bold text-white disabled:opacity-50">Approve</button>
@@ -204,15 +218,9 @@ export function ProgressMonitoringSection() {
           </tbody>
         </table>
       </div>
-
-      <div className="mt-3 flex items-center justify-between text-[14px] text-slate-700">
-        <span>{total === 0 ? "" : `${page * PROGRESS_PAGE_SIZE + 1}–${Math.min(total, (page + 1) * PROGRESS_PAGE_SIZE)} of ${total}`}</span>
-        <div className="flex items-center gap-2">
-          <button onClick={() => setPage(p => Math.max(0, p - 1))} disabled={page === 0} aria-label="Previous page" className="rounded-lg border border-[#062444]/25 p-2 disabled:opacity-40"><ChevronLeft size={16} /></button>
-          <span>Page {page + 1} of {pages}</span>
-          <button onClick={() => setPage(p => Math.min(pages - 1, p + 1))} disabled={page + 1 >= pages} aria-label="Next page" className="rounded-lg border border-[#062444]/25 p-2 disabled:opacity-40"><ChevronRight size={16} /></button>
-        </div>
       </div>
+
+      <ListPagination page={Math.min(page + 1, pages)} totalPages={pages} onPageChange={n => setPage(n - 1)} filteredCount={total} pageSize={PROGRESS_PAGE_SIZE} />
       {notReady && <p className="mt-3 text-[13.5px] text-slate-600">Once the database update is run, activities with progress monitoring appear here. Attach it to an activity in <strong>SDP Activities</strong>: open the activity and choose the <strong>Progress Monitoring</strong> tab.</p>}
 
       {viewing && <PictureDialog row={viewing} busy={busy} onClose={() => setViewing(null)} onApprove={() => void approve(viewing)} onReject={() => setRejecting(viewing)} />}

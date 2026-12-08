@@ -133,6 +133,14 @@ await test("the Progress Monitoring list has Scholar ID, Name, School, Program, 
 await test("the list is paged (50), can be searched and narrowed by activity, and refreshes by itself", () => {
   assert.match(src("src/sead/progressMonitorApi.ts"), /PROGRESS_PAGE_SIZE = 50/); assert.match(staff, /Search by name or Scholar ID/); assert.match(staff, /aria-label="Activity"/); assert.match(staff, /REFRESH_MS = 30_000/);
 });
+await test("arranged like the SDP Checklist: the activity beside the view buttons; 'All' first with search and Refresh on the tabs line; the table header frozen on a wide screen", () => {
+  assert.match(staff, /<ToolHeaderBesideViews>[\s\S]*aria-label="Activity"[\s\S]*<\/ToolHeaderBesideViews>/);
+  const top = staff.slice(staff.indexOf("<ToolHeaderTabs>"), staff.indexOf("</ToolHeaderTabs>"));
+  assert.ok(top.includes('<div className="pb-3">') && top.includes("Search by name or Scholar ID") && top.includes('aria-label="Refresh"'));
+  assert.ok(staff.indexOf('key: "all"') < staff.indexOf('key: "pending"'));
+  assert.match(staff, /<thead className="[^"]*@min-\[900px\]:sticky[^"]*" style=\{\{ top: "var\(--tool-frozen-bottom, 0px\)" \}\}>/);
+  assert.ok(staff.includes("@min-[900px]:overflow-clip") && staff.includes("<ListPagination"));
+});
 const tab = src("src/sead/pages/SDPMonitoringTab.tsx");
 await test("SDP Monitoring has the Progress Monitoring tab, an activity has a Progress Monitoring tab, and QR attendance cannot be enabled where it is attached", () => {
   assert.match(tab, /label: "Progress Monitoring"/); assert.match(tab, /<ProgressMonitoringSection \/>/); assert.match(tab, /setTab\("progress"\)/); assert.match(tab, /<ProgressAttachSection activity=\{activity\} \/>/);

@@ -23,5 +23,5 @@ const group = part("function CategoryGroup(", "function ActivitiesSection()"), c
 check("4 the category names (Institutional Volunteerism, Community Volunteerism, Formation Program) and their column headings scroll with the page",
   !group.includes("sticky") && !column.includes("sticky") && !tab.includes("UNDER_CATEGORY_NAME"));
 check("5 the space under the tabs belongs to the frozen top",
-  frozen.includes('<div className="pb-3">') && tab.includes('<div className={section === "progress" ? "mt-4" : ""}>'));
+  frozen.includes('<div className="pb-3">') && tab.includes('{section === "activities" && <ActivitiesSection />}') && !tab.includes('? "mt-4"'));
 console.log(`\n${passed} passed`);

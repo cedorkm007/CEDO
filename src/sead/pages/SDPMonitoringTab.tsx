@@ -1880,13 +1880,11 @@ export function SDPMonitoringTab() {
         <p>Track SDP activities and credit scholars' attendance and compliance.</p>
         <div className="mt-2 border-t border-border pt-2">{SDP_VIEW_ABOUT[section]}</div>
       </>}>
-      {/* the other views bring their own space, inside the frozen top */}
-      <div className={section === "progress" ? "mt-4" : ""}>
+      {/* every view brings its own space, inside the frozen top */}
       {section === "activities" && <ActivitiesSection />}
       {section === "checklist" && <ChecklistSection />}
       {section === "required" && <RequiredCreditsSection />}
       {section === "progress" && <ProgressMonitoringSection />}
-      </div>
     </ToolPage>
   );
 }
