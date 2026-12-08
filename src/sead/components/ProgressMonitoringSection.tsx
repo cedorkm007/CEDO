@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Camera, CheckCircle2, ChevronLeft, ChevronRight, Eye, Loader2, MapPin, RefreshCw, Search, X, XCircle } from "lucide-react";
+import { ToolHeaderTabs, ToolTabs } from "@/app/components/ToolHeader";
 import {
   PROGRESS_PAGE_SIZE, approveProgress, fetchProgressActivities, fetchProgressCounts, fetchProgressList, fetchProgressPictureUrl, mapLink, rejectProgress,
   type ProgressCounts, type ProgressRow, type ProgressStatus,
@@ -135,19 +136,19 @@ export function ProgressMonitoringSection() {
   }
 
   const pages = Math.max(1, Math.ceil(total / PROGRESS_PAGE_SIZE));
-  const chips = useMemo(() => ([
-    ["pending", `Waiting (${counts.pending})`], ["approved", `Approved (${counts.approved})`], ["rejected", `Rejected (${counts.rejected})`], ["all", "All"],
-  ] as [StatusFilter, string][]), [counts]);
+  // "All" first, as in every tool; the red number is what still waits for an answer.
+  const tabs = useMemo(() => ([
+    { key: "all" as const, label: "All" },
+    { key: "pending" as const, label: "Waiting", badge: counts.pending },
+    { key: "approved" as const, label: `Approved (${counts.approved})` },
+    { key: "rejected" as const, label: `Rejected (${counts.rejected})` },
+  ]), [counts]);
 
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Show">
-        {chips.map(([key, label]) => (
-          <button key={key} onClick={() => { setStatus(key); setPage(0); }} aria-pressed={status === key}
-            className={`rounded-full border px-3.5 py-1.5 text-[14px] font-semibold ${status === key ? "border-[#062444] bg-[#062444] text-white" : "border-[#062444]/25 bg-white text-[#062444]"}`}>{label}</button>
-        ))}
-        <button onClick={() => void load()} aria-label="Refresh" className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-[#062444]/25 px-3 py-1.5 text-[14px] font-semibold text-[#062444]"><RefreshCw size={14} /> Refresh</button>
-      </div>
+      <ToolHeaderTabs>
+        <ToolTabs label="Show" value={status} onChange={key => { setStatus(key); setPage(0); }} tabs={tabs} />
+      </ToolHeaderTabs>
       <div className="mb-3 flex flex-wrap gap-2">
         <div className="relative min-w-[220px] flex-1">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
@@ -158,6 +159,7 @@ export function ProgressMonitoringSection() {
           <option value="">All activities with progress monitoring</option>
           {activities.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
         </select>
+        <button onClick={() => void load()} aria-label="Refresh" className="inline-flex items-center gap-1.5 rounded-lg border border-[#062444]/25 px-3 py-1.5 text-[14px] font-semibold text-[#062444]"><RefreshCw size={14} /> Refresh</button>
       </div>
 
       {note && <p role="status" className="mb-3 rounded-lg border border-[#0088cc]/30 bg-[#eef6fc] px-3 py-2 text-[14px] text-[#062444]">{note}</p>}

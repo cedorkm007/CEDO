@@ -92,7 +92,7 @@ await test("every new call goes to a database function that checks the tag again
   for (const s of [hdPage, view, hdRep, faqRep]) assert.ok(!/\.from\(/.test(s) && !s.includes("dangerouslySetInnerHTML"));
 });
 await test("the Helpdesk has a Reports view for Helpdesk staff only, and the per-person table only when the database allows it", () => {
-  assert.ok(hdPage.includes('view === "reports" && full && <ReportsPanel />') && hdPage.includes("Reports") && hdPage.includes("{full && ("));
+  assert.ok(hdPage.includes('view === "reports" && full && <ReportsPanel />') && hdPage.includes("Reports") && hdPage.includes("views={full ? VIEWS : undefined}"));
   assert.ok(hdRep.includes("rep.per_person_allowed") && hdRep.includes("only you, the IT administrator, can see this") && hdRep.includes("api.reportStaff("));
 });
 await test("a chat has a Turn into FAQ button (Helpdesk staff) with a box that says what is taken out", () => {

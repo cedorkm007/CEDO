@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { X, ClipboardList, Plus, Search, Check, CheckCircle2, XCircle, History, Trash2, QrCode, Download, ImagePlus, Image as ImageIcon, Camera } from "lucide-react";
+import { X, ClipboardList, Plus, Search, Check, CheckCircle2, XCircle, History, Trash2, QrCode, Download, ImagePlus, Image as ImageIcon, Camera, Lightbulb, SlidersHorizontal } from "lucide-react";
 import { jsPDF } from "jspdf";
 import QRCode from "qrcode";
 import {
@@ -32,6 +32,7 @@ import { exportTableAsPdf } from "../pdfTableExport";
 import { generateScholarsInformationReport } from "@/lib/docGenerator";
 import { ExportButton } from "@/app/components/ExportButtons";
 import { useRealtimeRefresh } from "@/app/useRealtimeRefresh";
+import { ToolPage, ToolTabs, ToolHeaderTabs, ToolHeaderAction } from "@/app/components/ToolHeader";
 import { MonitorsSection } from "../components/MonitorsSection";
 import { BarangayClusterPicker } from "../components/BarangayClusterPicker";
 import { SubCategorySelect } from "../components/SubCategorySelect";
@@ -1216,13 +1217,12 @@ function ActivitiesSection() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-1">
-        <p className="text-sm text-muted-foreground">Manage staff-created SDP activities.</p>
+      <ToolHeaderAction>
         <button onClick={() => setShowNew(true)}
-          className="flex items-center gap-2 bg-gradient-to-br from-[#062444] to-[#0a3a6b] text-white text-[13px] font-semibold rounded-lg px-4 py-2.5 shrink-0 ml-4">
+          className="flex items-center gap-2 bg-gradient-to-br from-[#062444] to-[#0a3a6b] text-white text-[13px] font-semibold rounded-lg px-4 py-2 shrink-0">
           <Plus size={15} /> New Approved Activity
         </button>
-      </div>
+      </ToolHeaderAction>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 my-4">
         <div className="flex items-center gap-2 bg-white border border-[#e6ecf5] rounded-lg px-3 py-2 w-full max-w-sm">
@@ -1580,8 +1580,6 @@ function ChecklistSection() {
 
   return (
     <div>
-      <p className="text-sm text-slate-600 mb-4">Each scholar's SDP credits and whether they <strong>complied</strong> in the chosen semester: at least 3 credits in each of the 3 categories, counting credit carried over from earlier semesters. Summer has no SDP requirement. A scholar whose <strong>SDP reconsideration was approved</strong> also counts as complied (marked “Reconsideration approved”), even with fewer credits; the credits that were lacking are added to the next semester.</p>
-
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3 mb-4">
         <PeriodSelect label="Semester" options={options} value={effectiveKey} onChange={setViewKey} />
         <div className="flex items-center gap-2 bg-white border border-[#e6ecf5] rounded-lg px-3 py-2 w-full max-w-sm">
@@ -1617,20 +1615,17 @@ function ChecklistSection() {
       )}
 
       {!summer && !legacy && (
+        <ToolHeaderTabs>
+          <ToolTabs<ComplianceFilter> label="Filter by SDP result" value={isCompliedFilter(filter) ? "complied" : filter} onChange={setFilter} tabs={[
+            { key: "all", label: `All (${shown(counts.all)})` },
+            { key: "complied", label: `Complied (${shown(counts.complied)})` },
+            { key: "not_complied", label: `Not complied (${shown(counts.notComplied)})` },
+            ...(serverPaging && reconOffered ? [{ key: "reconsidered" as const, label: `Reconsideration approved (${shown(reconCount)})` }] : []),
+          ]} />
+        </ToolHeaderTabs>
+      )}
+      {!summer && !legacy && (
         <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div role="group" aria-label="Filter by SDP result" className="flex items-center gap-1 bg-[#f8fafd] border border-[#e6ecf5] rounded-lg p-1 w-fit max-w-full flex-wrap">
-          {([
-            ["all", `All (${shown(counts.all)})`],
-            ["complied", `Complied (${shown(counts.complied)})`],
-            ["not_complied", `Not complied (${shown(counts.notComplied)})`],
-            ...(serverPaging && reconOffered ? [["reconsidered", `Reconsideration approved (${shown(reconCount)})`] as const] : []),
-          ] as ReadonlyArray<readonly [ComplianceFilter, string]>).map(([value, label]) => (
-            <button key={value} onClick={() => setFilter(value)} aria-pressed={value === "complied" ? isCompliedFilter(filter) : filter === value}
-              className={`text-[13px] font-semibold px-3 py-1.5 rounded-md ${(value === "complied" ? isCompliedFilter(filter) : filter === value) ? "bg-[#062444] text-white" : "text-slate-600 hover:bg-white"}`}>
-              {label}
-            </button>
-          ))}
-        </div>
         <label className="flex items-center gap-2 text-[13px] font-semibold text-slate-700">
           Year level
           <select value={yearLevel} onChange={e => setYearLevel(e.target.value)} aria-label="Filter by year level" className="rounded-lg border border-[#e6ecf5] bg-white px-2.5 py-1.5 text-[13px] font-normal text-[#062444]">
@@ -1805,6 +1800,18 @@ function ChecklistSection() {
   );
 }
 
+const SDP_VIEW_ICONS = {
+  activities: <ClipboardList size={14} />, checklist: <CheckCircle2 size={14} />, required: <SlidersHorizontal size={14} />, progress: <Camera size={14} />,
+};
+
+/** What each view is about (behind the "i" beside the title). */
+const SDP_VIEW_ABOUT = {
+  activities: <p>Manage staff-created SDP activities.</p>,
+  checklist: <p>Each scholar's SDP credits and whether they <strong>complied</strong> in the chosen semester: at least 3 credits in each of the 3 categories, counting credit carried over from earlier semesters. Summer has no SDP requirement. A scholar whose <strong>SDP reconsideration was approved</strong> also counts as complied (marked “Reconsideration approved”), even with fewer credits; the credits that were lacking are added to the next semester.</p>,
+  required: <p>Change how many SDP credits scholars need in a semester. The standard is <strong>3 credits in each of the 3 categories</strong>. Pick a semester, narrow the list with the filters (or tick scholars), then type the new number. Credits added after an approved SDP reconsideration stay on top. Every scholar changed is <strong>notified</strong> and sees the new number on their SDP tab, and each change is kept in a history.</p>,
+  progress: <p>Pictures scholars took to confirm their attendance. Approving a picture gives the attendance and the SDP credit; a rejected picture has to be taken again.</p>,
+};
+
 /**
  * Monitoring tab for tagged CEDO staff (sdp_monitoring tag — assigned via
  * it.admin1's Staff Accounts page): SDP Activities (review/approve
@@ -1815,31 +1822,25 @@ function ChecklistSection() {
  */
 export function SDPMonitoringTab() {
   const [section, setSection] = useUrlState<"activities" | "checklist" | "required" | "progress">("sdpView", "activities", ["activities", "checklist", "required", "progress"]);
+  const views = [
+    { key: "activities" as const, label: "SDP Activities" },
+    { key: "checklist" as const, label: "SDP Checklist" },
+    { key: "required" as const, label: "Required Credits" },
+    { key: "progress" as const, label: "Progress Monitoring" },
+  ].map(v => ({ ...v, icon: SDP_VIEW_ICONS[v.key] }));
 
   return (
-    <div>
-      <h1 className="text-xl font-bold text-foreground mb-1">SDP Monitoring</h1>
-      <p className="text-sm text-muted-foreground mb-5">Track SDP activities and credit scholars' attendance and compliance.</p>
-      <div className="flex w-full gap-1 border-b border-border mb-5">
-        {([
-          { key: "activities" as const, label: "SDP Activities" },
-          { key: "checklist" as const, label: "SDP Checklist" },
-          { key: "required" as const, label: "Required Credits" },
-          { key: "progress" as const, label: "Progress Monitoring" },
-        ]).map(t => (
-          <button key={t.key} onClick={() => setSection(t.key)}
-            className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-[13.5px] font-bold border-b-2 transition-colors ${
-              section === t.key ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}>
-            {t.label}
-          </button>
-        ))}
-      </div>
-
+    <ToolPage id="sdp" title="SDP Monitoring" icon={<Lightbulb size={20} />} views={views} view={section} onView={setSection}
+      about={<>
+        <p>Track SDP activities and credit scholars' attendance and compliance.</p>
+        <div className="mt-2 border-t border-border pt-2">{SDP_VIEW_ABOUT[section]}</div>
+      </>}>
+      <div className="mt-4">
       {section === "activities" && <ActivitiesSection />}
       {section === "checklist" && <ChecklistSection />}
       {section === "required" && <RequiredCreditsSection />}
       {section === "progress" && <ProgressMonitoringSection />}
-    </div>
+      </div>
+    </ToolPage>
   );
 }

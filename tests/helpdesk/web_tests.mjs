@@ -52,19 +52,20 @@ await test("every call goes to a hd_* function of the database (which checks the
 await test("the screen has its tabs, an urgent warning, search and an answer box", () => {
   assert.deepEqual(L.TAB_ORDER, ["all", "new", "mine", "waiting", "resolved"]);
   assert.equal(L.TAB_LABEL.mine, "Assigned to me");
-  for (const k of ["Search chats", "Urgent only", "urgent chat", "role=\"tablist\""]) assert.ok(page.includes(k), k);
+  for (const k of ["Search chats", "Urgent only", "urgent chat", "<ToolTabs"]) assert.ok(page.includes(k), k);
   assert.ok(view.includes("if (!full) return;") && view.includes("{full && <select") && page.includes("full={full}"), "consultation staff are not offered quick replies, and the screen does not ask the database for them");
   for (const k of ["Your answer", "Write a note", "Hand over", "Resolve", "Re-open", "Take this chat", "Internal notes (only staff see these)"]) assert.ok(view.includes(k), k);
 });
 
 await test("the title, the Chats/Reports switch, the urgent warning and the tabs are frozen together while the page scrolls; the explanation is behind a small info icon", () => {
-  const top = page.slice(page.indexOf("helpdesk-frozen-top"), page.indexOf("{view === \"reports\" && full && <ReportsPanel />}"));
-  assert.ok(page.includes("md:sticky") && page.includes("style={{ top: stickTop, marginTop: -gap, paddingTop: 12 + gap }}") && page.includes("getBoundingClientRect().bottom") && page.includes("bg-background"), "frozen block, placed under the measured top bar");
-  for (const k of ["Scholar Helpdesk</h1>", "aria-label=\"Helpdesk view\"", "urgent chat", "role=\"tablist\""]) assert.ok(top.includes(k), "inside the frozen block: " + k);
-  assert.ok(!top.includes("Search chats"), "the search row scrolls");
-  assert.ok(page.includes("aria-label=\"About the Scholar Helpdesk\"") && page.includes("Chats that the assistant forwarded to staff. Answer them here; the scholar sees your answer in their chat."));
-  assert.ok(!/<p className="mb-4 text-sm text-muted-foreground">/.test(page), "the sentence is no longer printed under the title");
-  assert.ok(page.includes("Escape") && page.includes("mousedown"), "the box closes on Escape or a click elsewhere");
+  const header = src("src/app/components/ToolHeader.tsx");
+  assert.ok(header.includes("md:sticky") && header.includes("style={{ top: stickTop, marginTop: -gap, paddingTop: 12 + gap }}") && header.includes("getBoundingClientRect().bottom") && header.includes("bg-background"), "frozen block, placed under the measured top bar");
+  const frozen = header.slice(header.indexOf("-frozen-top"), header.indexOf("<Slots.Provider"));
+  for (const k of ["</h1>", "aria-label={viewsLabel}", "{top}"]) assert.ok(frozen.includes(k), "inside the frozen block: " + k);
+  const top = page.slice(page.indexOf("<ToolPage"), page.indexOf("{view === \"reports\" && full && <ReportsPanel />}"));
+  for (const k of ["title=\"Scholar Helpdesk\"", "viewsLabel=\"Helpdesk view\"", "urgent chat", "<ToolTabs label=\"Chats\""]) assert.ok(top.includes(k), "in the header: " + k);
+  assert.ok(header.includes("role=\"tablist\"") && !top.includes("Search chats"), "the search row scrolls");
+  assert.ok(page.includes("aboutLabel=\"About the Scholar Helpdesk\"") && page.includes("Chats that the assistant forwarded to staff. Answer them here; the scholar sees your answer in their chat."));
 });
 
 // ── Plain rules ──
