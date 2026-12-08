@@ -34,4 +34,6 @@ check("4 the call is read-only, sends only the scholars of the page, and without
   /rpc\("scholars_sdp_reconsidered", \{ p_school_year: schoolYear, p_semester: semester, p_ids: ids \}\)/.test(api) && /if \(error \|\| !Array\.isArray\(data\)\) return out;/.test(api.slice(api.indexOf("fetchSdpReconsidered"))));
 check("5 lines separate the three credit columns and close them off before the result (headings and rows)",
   /const CHK_LINE = /.test(tab) && (tab.match(/\$\{CHK_TH\} \$\{CHK_LINE\}/g) ?? []).length === 4 && (tab.match(/\$\{CHK_TD\} \$\{CHK_LINE\}/g) ?? []).length === 4);
+check("6 SDP Monitoring is wide enough for the spaces around the credit columns (its list passes the wide-layout width on a 1536px screen)",
+  /page==="sdpMonitoring" \? "max-w-\[75rem\]" : "max-w-\[68rem\]"/.test(src("src/app/App.tsx")) && /@min-\[1080px\]:w-\[118px\]/.test(tab) && /@min-\[1080px\]:w-\[210px\]/.test(tab) && /@min-\[1080px\]:pl-20/.test(tab));
 console.log(`\n${passed} passed`);
