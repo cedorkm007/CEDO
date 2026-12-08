@@ -1141,11 +1141,14 @@ function ActivityRow({ activity, onSelect }: { activity: SDPActivity; onSelect: 
   );
 }
 
+/** Where a column heading stops: under the frozen top and the category's name (h-10, which is 2.5rem tall; 1px of overlap). */
+const UNDER_CATEGORY_NAME = "calc(var(--tool-frozen-bottom, 0px) + 2.5rem - 1px)";
+
 /** One column of a category card: a sub-category's heading and its activities, or "No activities". */
 function SubCategoryColumn({ label, activities, onSelect }: { label: string; activities: SDPActivity[]; onSelect: (a: SDPActivity) => void }) {
   return (
     <section aria-label={label} className="min-w-0">
-      <div className="flex items-center justify-between gap-2 px-4 py-2 bg-[#f8fafd] border-y border-[#e6ecf5]">
+      <div className="z-[9] flex items-center justify-between gap-2 px-4 py-2 bg-[#f8fafd] border-y border-[#e6ecf5] md:sticky" style={{ top: UNDER_CATEGORY_NAME }}>
         <h4 className="text-[12px] font-bold text-[#062444]">{label}</h4>
         <span className="text-[11px] font-semibold text-slate-600">{activities.length}</span>
       </div>
@@ -1168,8 +1171,9 @@ function SubCategoryColumn({ label, activities, onSelect }: { label: string; act
 function CategoryGroup({ label, activities, onSelect, columns }: { label: string; activities: SDPActivity[]; onSelect: (a: SDPActivity) => void; columns: boolean }) {
   const withoutSub = columns ? activities.filter(a => !a.subCategory) : [];
   return (
-    <div className="bg-white rounded-2xl border border-[#e6ecf5] overflow-hidden">
-      <div className="flex items-center justify-between px-5 py-3 bg-[#f8fafd] border-b border-[#e6ecf5]">
+    // overflow-clip rounds the corners like overflow-hidden but lets the headings stick
+    <div className="bg-white rounded-2xl border border-[#e6ecf5] overflow-clip">
+      <div className="z-10 flex h-10 items-center justify-between px-5 bg-[#f8fafd] border-b border-[#e6ecf5] md:sticky" style={{ top: "var(--tool-frozen-bottom, 0px)" }}>
         <p className="text-[12.5px] font-bold text-[#062444]">{label}</p>
         <span className="text-[11px] font-semibold text-slate-600">{activities.length} activit{activities.length === 1 ? "y" : "ies"}</span>
       </div>
@@ -1216,6 +1220,20 @@ function ActivitiesSection() {
 
   const uncategorized = filtered.filter(a => !a.category);
 
+  // "All" always says how many; another tab says it while it is the one being viewed (as on the SDP Checklist).
+  const howMany = (n: number) => (loading ? "…" : n.toLocaleString());
+  const subTabs = [
+    { key: "all" as "all" | SDPSubCategory, label: `All (${howMany(activities.length)})` },
+    ...SDP_SUBCATEGORIES.map(sc => ({ key: sc.key as "all" | SDPSubCategory, label: subFilter === sc.key ? `${sc.label} (${howMany(activities.filter(a => a.subCategory === sc.key).length)})` : sc.label })),
+  ];
+  const searchBox = (
+    <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-[#e6ecf5] bg-white px-3 py-2">
+      <Search size={15} className="shrink-0 text-slate-500" aria-hidden="true" />
+      <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name or organization…" aria-label="Search activities by name or organization"
+        className="w-full min-w-0 text-sm outline-none" />
+    </div>
+  );
+
   return (
     <div>
       <ToolHeaderAction>
@@ -1225,23 +1243,16 @@ function ActivitiesSection() {
         </button>
       </ToolHeaderAction>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 my-4">
-        <div className="flex items-center gap-2 bg-white border border-[#e6ecf5] rounded-lg px-3 py-2 w-full max-w-sm">
-          <Search size={15} className="text-slate-400" />
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name or organization…" aria-label="Search activities by name or organization"
-            className="w-full text-sm outline-none" />
+      {/* The space under the line is part of the frozen top, so the first category's name does not move when scrolling starts. */}
+      <ToolHeaderTabs>
+        <div className="pb-3">
+          {subSupported ? (
+            <ToolTabs<"all" | SDPSubCategory> label="Filter by sub-category" value={subFilter} onChange={setSubFilter} tabs={subTabs}>
+              <div className="flex min-w-[min(18rem,100%)] flex-1 items-center py-1.5">{searchBox}</div>
+            </ToolTabs>
+          ) : <div className="flex border-b border-border py-1.5">{searchBox}</div>}
         </div>
-        {subSupported && (
-          <div role="group" aria-label="Filter by sub-category" className="flex items-center gap-1 bg-[#f8fafd] border border-[#e6ecf5] rounded-lg p-1 w-fit max-w-full flex-wrap">
-            {([["all", "All"], ...SDP_SUBCATEGORIES.map(sc => [sc.key, sc.label] as const)] as const).map(([value, label]) => (
-              <button key={value} type="button" onClick={() => setSubFilter(value as "all" | SDPSubCategory)} aria-pressed={subFilter === value}
-                className={`text-[12.5px] font-semibold px-3 py-1.5 rounded-md ${subFilter === value ? "bg-[#062444] text-white" : "text-slate-600 hover:bg-white"}`}>
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+      </ToolHeaderTabs>
 
       {loading ? (
         <p className="text-center text-slate-400 py-10 text-sm">Loading…</p>
@@ -1859,8 +1870,8 @@ export function SDPMonitoringTab() {
         <p>Track SDP activities and credit scholars' attendance and compliance.</p>
         <div className="mt-2 border-t border-border pt-2">{SDP_VIEW_ABOUT[section]}</div>
       </>}>
-      {/* the checklist brings its own space, inside the frozen top */}
-      <div className={section === "checklist" ? "" : "mt-4"}>
+      {/* the activities and the checklist bring their own space, inside the frozen top */}
+      <div className={section === "activities" || section === "checklist" ? "" : "mt-4"}>
       {section === "activities" && <ActivitiesSection />}
       {section === "checklist" && <ChecklistSection />}
       {section === "required" && <RequiredCreditsSection />}
