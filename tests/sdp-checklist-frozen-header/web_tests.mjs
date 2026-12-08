@@ -39,7 +39,7 @@ check("6 the table header is frozen under the page's frozen top, and nothing aro
   && header.includes('"--tool-frozen-bottom"') && header.includes('observe(frozen.current, { box: "border-box" })'));
 
 check("7 only the checklist changes: the other views keep their space under the header, and tabs without extra content look as before",
-  tab.includes('<div className={section === "activities" || section === "checklist" ? "" : "mt-4"}>') && header.includes('if (!children) return list("w-full border-b border-border");'));
+  tab.includes('<div className={section === "progress" ? "mt-4" : ""}>') && header.includes('if (!children) return list("w-full border-b border-border");'));
 
 // ── The renewal notices behind the announcement circle ──
 const dot = src("src/sead/components/AnnouncementDot.tsx");
