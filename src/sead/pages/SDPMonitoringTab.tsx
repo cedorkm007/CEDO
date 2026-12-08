@@ -32,7 +32,8 @@ import { exportTableAsPdf } from "../pdfTableExport";
 import { generateScholarsInformationReport } from "@/lib/docGenerator";
 import { ExportButton } from "@/app/components/ExportButtons";
 import { useRealtimeRefresh } from "@/app/useRealtimeRefresh";
-import { ToolPage, ToolTabs, ToolHeaderTabs, ToolHeaderAction, ToolHeaderBesideViews } from "@/app/components/ToolHeader";
+import { ToolPage, ToolTabs, ToolHeaderTabs, ToolHeaderAction, ToolHeaderBesideViews, ToolHeaderByChosenView } from "@/app/components/ToolHeader";
+import { AnnouncementDot } from "@/sead/components/AnnouncementDot";
 import { MonitorsSection } from "../components/MonitorsSection";
 import { BarangayClusterPicker } from "../components/BarangayClusterPicker";
 import { SubCategorySelect } from "../components/SubCategorySelect";
@@ -1629,23 +1630,30 @@ function ChecklistSection() {
         </div>
       </ToolHeaderTabs>
 
-      {renewal?.ongoing && (
-        <p role="status" data-testid="sdp-renewal-ongoing-note" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[13.5px] text-amber-950">
-          <strong>A renewal is ongoing.</strong> The SDP numbers of the renewed scholars are subject to change until the renewal closes.
-        </p>
-      )}
-      {renewal && effectiveKey === renewalKey && (
-        <p role="status" data-testid="sdp-renewal-semester-note" className="mb-4 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-[13.5px] text-sky-900">
-          This is <strong>{termLabel(renewal.semester)} {renewal.schoolYear}</strong>, the semester being renewed. It lists only the scholars renewed so far ({(summary?.total ?? renewal.renewed).toLocaleString()}), with their SDP after the renewal:
-          3 credits per category were used for the semester before, credits above that carry on, and credits that were lacking (an approved SDP reconsideration) are added to the requirement.
-          It fills in as renewals are confirmed, so the numbers are subject to change.
-        </p>
-      )}
-      {renewal && effectiveKey === currentKey && (
-        <p role="status" data-testid="sdp-before-renewal-note" className="mb-4 rounded-lg border border-[#e6ecf5] bg-[#f7f9fc] px-3 py-2 text-[13.5px] text-slate-800">
-          This is everyone's SDP in <strong>{termLabel(current.semester)} {current.schoolYear}</strong> as it stands before the renewal. The scholars renewed for <strong>{termLabel(renewal.semester)} {renewal.schoolYear}</strong> are in
-          that semester's view (see the Semester choice above).
-        </p>
+      {/* The notices about the renewal wait behind a circle beside the "SDP Checklist" button, which shines every 30 seconds. */}
+      {renewal && (renewal.ongoing || effectiveKey === renewalKey || effectiveKey === currentKey) && (
+        <ToolHeaderByChosenView>
+          <AnnouncementDot label="Announcements about this checklist">
+            {renewal?.ongoing && (
+              <p role="status" data-testid="sdp-renewal-ongoing-note" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[13.5px] text-amber-950">
+                <strong>A renewal is ongoing.</strong> The SDP numbers of the renewed scholars are subject to change until the renewal closes.
+              </p>
+            )}
+            {renewal && effectiveKey === renewalKey && (
+              <p role="status" data-testid="sdp-renewal-semester-note" className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-[13.5px] text-sky-900">
+                This is <strong>{termLabel(renewal.semester)} {renewal.schoolYear}</strong>, the semester being renewed. It lists only the scholars renewed so far ({(summary?.total ?? renewal.renewed).toLocaleString()}), with their SDP after the renewal:
+                3 credits per category were used for the semester before, credits above that carry on, and credits that were lacking (an approved SDP reconsideration) are added to the requirement.
+                It fills in as renewals are confirmed, so the numbers are subject to change.
+              </p>
+            )}
+            {renewal && effectiveKey === currentKey && (
+              <p role="status" data-testid="sdp-before-renewal-note" className="rounded-lg border border-[#e6ecf5] bg-[#f7f9fc] px-3 py-2 text-[13.5px] text-slate-800">
+                This is everyone's SDP in <strong>{termLabel(current.semester)} {current.schoolYear}</strong> as it stands before the renewal. The scholars renewed for <strong>{termLabel(renewal.semester)} {renewal.schoolYear}</strong> are in
+                that semester's view (see the Semester choice above).
+              </p>
+            )}
+          </AnnouncementDot>
+        </ToolHeaderByChosenView>
       )}
       {chosen && currentKey && effectiveKey !== currentKey && effectiveKey !== renewalKey && (
         <p role="status" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[13.5px] text-amber-950">

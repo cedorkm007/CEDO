@@ -3,14 +3,14 @@
 // The top of a staff tool page, the same in every tool (first used by the Scholar Helpdesk):
 //   title row (icon, title, a small "i" with the explanation, the main button at the right) -> view switch -> warning bar -> tabs ("All" first).
 // All of it stays frozen while the page scrolls (wider screens). Search and filters go below it, in the page, unless a page puts them beside its tabs (SDP Checklist).
-// A section inside the page that owns its own choices puts them into the frozen part with <ToolHeaderTabs>, <ToolHeaderBesideViews> and <ToolHeaderAction>.
+// A section inside the page that owns its own choices puts them into the frozen part with <ToolHeaderTabs>, <ToolHeaderBesideViews>, <ToolHeaderByChosenView> and <ToolHeaderAction>.
 // A table that wants its own header frozen under all this sticks to top: var(--tool-frozen-bottom) (1px of overlap hides the seam).
 // ─────────────────────────────────────────────────────────────
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Info } from "lucide-react";
 
-const Slots = createContext<{ action: HTMLElement | null; tabs: HTMLElement | null; besideViews: HTMLElement | null } | null>(null);
+const Slots = createContext<{ action: HTMLElement | null; tabs: HTMLElement | null; besideViews: HTMLElement | null; byChosenView: HTMLElement | null } | null>(null);
 
 export interface ToolView<T extends string> { key: T; label: string; icon: ReactNode }
 
@@ -42,6 +42,7 @@ export function ToolPage<T extends string>({ title, icon, about, aboutLabel = `A
   const [actionSlot, setActionSlot] = useState<HTMLElement | null>(null);
   const [tabsSlot, setTabsSlot] = useState<HTMLElement | null>(null);
   const [besideViewsSlot, setBesideViewsSlot] = useState<HTMLElement | null>(null);
+  const [byChosenViewSlot, setByChosenViewSlot] = useState<HTMLElement | null>(null);
   const frozen = useRef<HTMLDivElement>(null);
   const [frozenHeight, setFrozenHeight] = useState(0);
 
@@ -99,8 +100,11 @@ export function ToolPage<T extends string>({ title, icon, about, aboutLabel = `A
           <div className="mb-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
             <div className="inline-flex max-w-full flex-wrap rounded-lg border border-border bg-white p-0.5" role="group" aria-label={viewsLabel}>
               {views.map(v => (
-                <button key={v.key} type="button" aria-pressed={view === v.key} onClick={() => onView?.(v.key)}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold ${view === v.key ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`}>{v.icon} {v.label}</button>
+                <Fragment key={v.key}>
+                  <button type="button" aria-pressed={view === v.key} onClick={() => onView?.(v.key)}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold ${view === v.key ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`}>{v.icon} {v.label}</button>
+                  {view === v.key && <span ref={setByChosenViewSlot} className="contents" />}
+                </Fragment>
               ))}
             </div>
             <div ref={setBesideViewsSlot} className="contents" />
@@ -110,7 +114,7 @@ export function ToolPage<T extends string>({ title, icon, about, aboutLabel = `A
         {top}
         <div ref={setTabsSlot} />
       </div>
-      <Slots.Provider value={{ action: actionSlot, tabs: tabsSlot, besideViews: besideViewsSlot }}>{children}</Slots.Provider>
+      <Slots.Provider value={{ action: actionSlot, tabs: tabsSlot, besideViews: besideViewsSlot, byChosenView: byChosenViewSlot }}>{children}</Slots.Provider>
     </div>
   );
 }
@@ -148,6 +152,13 @@ export function ToolHeaderBesideViews({ children }: { children: ReactNode }) {
   const slots = useContext(Slots);
   if (!slots) return <>{children}</>;
   return slots.besideViews ? createPortal(children, slots.besideViews) : null;
+}
+
+/** Puts something small (an announcement circle) right beside the button of the view being shown. */
+export function ToolHeaderByChosenView({ children }: { children: ReactNode }) {
+  const slots = useContext(Slots);
+  if (!slots) return <>{children}</>;
+  return slots.byChosenView ? createPortal(children, slots.byChosenView) : null;
 }
 
 /** Puts a button at the right of the title of the surrounding ToolPage. */
