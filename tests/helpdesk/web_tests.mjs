@@ -59,7 +59,7 @@ await test("the screen has its tabs, an urgent warning, search and an answer box
 
 await test("the title, the Chats/Reports switch, the urgent warning and the tabs are frozen together while the page scrolls; the explanation is behind a small info icon", () => {
   const top = page.slice(page.indexOf("helpdesk-frozen-top"), page.indexOf("{view === \"reports\" && full && <ReportsPanel />}"));
-  assert.ok(page.includes("md:sticky") && page.includes("style={{ top: stickTop }}") && page.includes("getBoundingClientRect().bottom") && page.includes("bg-background"), "frozen block, placed under the measured top bar");
+  assert.ok(page.includes("md:sticky") && page.includes("style={{ top: stickTop, marginTop: -gap, paddingTop: 12 + gap }}") && page.includes("getBoundingClientRect().bottom") && page.includes("bg-background"), "frozen block, placed under the measured top bar");
   for (const k of ["Scholar Helpdesk</h1>", "aria-label=\"Helpdesk view\"", "urgent chat", "role=\"tablist\""]) assert.ok(top.includes(k), "inside the frozen block: " + k);
   assert.ok(!top.includes("Search chats"), "the search row scrolls");
   assert.ok(page.includes("aria-label=\"About the Scholar Helpdesk\"") && page.includes("Chats that the assistant forwarded to staff. Answer them here; the scholar sees your answer in their chat."));

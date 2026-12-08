@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AlertTriangle, BarChart3, Info, MessagesSquare, Plus, Search, Users } from "lucide-react";
 import * as api from "./helpdeskApi";
 import { QueueList } from "./components/QueueList";
@@ -36,13 +36,26 @@ export function HelpdeskPage() {
   const [infoOpen, setInfoOpen] = useState(false);
   const infoBox = useRef<HTMLDivElement>(null);
   const [stickTop, setStickTop] = useState(64);
+  const [gap, setGap] = useState(0);
+  const page = useRef<HTMLDivElement>(null);
   const turn = useRef(0);
 
   // The frozen block sits right under the portal's fixed top bar, whose height changes with the screen size, so it is measured (one pixel of overlap hides any seam).
-  useEffect(() => {
-    const measure = () => { const h = document.querySelector("header")?.getBoundingClientRect().bottom; if (h && h > 0) setStickTop(Math.max(0, Math.floor(h) - 1)); };
+  // The page itself starts a little lower than that bar. The block is pulled up over this gap (and padded by as much, so it looks the same): it is then already in its
+  // frozen place before any scrolling, and does not move at all.
+  useLayoutEffect(() => {
+    const measure = () => {
+      const h = document.querySelector("header")?.getBoundingClientRect().bottom;
+      if (!h || h <= 0) return;
+      const top = Math.max(0, Math.floor(h) - 1);
+      setStickTop(top);
+      const box = page.current?.getBoundingClientRect();
+      if (box && box.width > 0) setGap(Math.max(0, box.top + window.scrollY - top));     // width 0 = another tool is on screen
+    };
     measure(); window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    if (page.current) watch?.observe(page.current);
+    return () => { window.removeEventListener("resize", measure); watch?.disconnect(); };
   }, []);
 
   // The little "i" next to the title: a click opens the explanation; a click anywhere else, or Escape, closes it.
@@ -79,9 +92,9 @@ export function HelpdeskPage() {
   useEffect(() => { if (!full && view !== "chats") setView("chats"); }, [full, view]);
 
   return (
-    <div className="pb-20">
+    <div ref={page} className="flow-root pb-20">
       {/* Frozen while the page scrolls (wider screens): the title, the Chats/Reports switch, the urgent warning and the tabs stay in view. */}
-      <div className="z-30 -mx-4 bg-background px-4 pt-3 md:sticky" style={{ top: stickTop }} data-testid="helpdesk-frozen-top">
+      <div className="z-30 -mx-4 bg-background px-4 md:sticky" style={{ top: stickTop, marginTop: -gap, paddingTop: 12 + gap }} data-testid="helpdesk-frozen-top">
       <div className="mb-3 flex items-center gap-2">
         <h1 className="flex items-center gap-2 text-xl font-bold text-foreground"><MessagesSquare size={20} /> Scholar Helpdesk</h1>
         <div className="relative" ref={infoBox}>
