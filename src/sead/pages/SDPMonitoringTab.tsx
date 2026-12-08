@@ -1141,14 +1141,11 @@ function ActivityRow({ activity, onSelect }: { activity: SDPActivity; onSelect: 
   );
 }
 
-/** Where a column heading stops: under the frozen top and the category's name (h-10, which is 2.5rem tall; 1px of overlap). */
-const UNDER_CATEGORY_NAME = "calc(var(--tool-frozen-bottom, 0px) + 2.5rem - 1px)";
-
 /** One column of a category card: a sub-category's heading and its activities, or "No activities". */
 function SubCategoryColumn({ label, activities, onSelect }: { label: string; activities: SDPActivity[]; onSelect: (a: SDPActivity) => void }) {
   return (
     <section aria-label={label} className="min-w-0">
-      <div className="z-[9] flex items-center justify-between gap-2 px-4 py-2 bg-[#f8fafd] border-y border-[#e6ecf5] md:sticky" style={{ top: UNDER_CATEGORY_NAME }}>
+      <div className="flex items-center justify-between gap-2 px-4 py-2 bg-[#f8fafd] border-y border-[#e6ecf5]">
         <h4 className="text-[12px] font-bold text-[#062444]">{label}</h4>
         <span className="text-[11px] font-semibold text-slate-600">{activities.length}</span>
       </div>
@@ -1171,9 +1168,8 @@ function SubCategoryColumn({ label, activities, onSelect }: { label: string; act
 function CategoryGroup({ label, activities, onSelect, columns }: { label: string; activities: SDPActivity[]; onSelect: (a: SDPActivity) => void; columns: boolean }) {
   const withoutSub = columns ? activities.filter(a => !a.subCategory) : [];
   return (
-    // overflow-clip rounds the corners like overflow-hidden but lets the headings stick
-    <div className="bg-white rounded-2xl border border-[#e6ecf5] overflow-clip">
-      <div className="z-10 flex h-10 items-center justify-between px-5 bg-[#f8fafd] border-b border-[#e6ecf5] md:sticky" style={{ top: "var(--tool-frozen-bottom, 0px)" }}>
+    <div className="bg-white rounded-2xl border border-[#e6ecf5] overflow-hidden">
+      <div className="flex items-center justify-between px-5 py-3 bg-[#f8fafd] border-b border-[#e6ecf5]">
         <p className="text-[12.5px] font-bold text-[#062444]">{label}</p>
         <span className="text-[11px] font-semibold text-slate-600">{activities.length} activit{activities.length === 1 ? "y" : "ies"}</span>
       </div>
