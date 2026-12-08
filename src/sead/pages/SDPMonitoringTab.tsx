@@ -1304,14 +1304,26 @@ function ComplianceBadge({ row }: { row: ScholarSdpCompliance }) {
   return <span className={`${base} border-red-300 bg-red-50 text-red-800`}><XCircle size={13} aria-hidden="true" /> Not complied</span>;
 }
 
-/** The small note under the Complied chip of such a row. */
-function ReconsideredNote({ hint = RECONSIDERED_HINT }: { hint?: string }) {
-  return <span className="mt-0.5 block text-[12px] font-medium leading-4 text-slate-600" title={hint}>{RECONSIDERED_NOTE}</span>;
+/** The small circle beside the Complied chip of such a row. Pointing at it or tapping it says why. */
+function ReconsideredDot({ hint = RECONSIDERED_HINT, bubble = "left" }: { hint?: string; bubble?: "left" | "right" }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="relative ml-1.5 inline-flex align-middle">
+      <button type="button" data-testid="sdp-reconsidered-dot" aria-label={RECONSIDERED_NOTE} title={`${RECONSIDERED_NOTE}. ${hint}`} aria-expanded={open}
+        onClick={() => setOpen(o => !o)} onBlur={() => setOpen(false)} onKeyDown={e => { if (e.key === "Escape") setOpen(false); }}
+        className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-sky-500 bg-sky-50 text-[11px] font-bold leading-none text-sky-800 hover:bg-sky-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0077b6]">R</button>
+      {open && <span role="status" className={`absolute top-1/2 z-[5] -translate-y-1/2 whitespace-nowrap rounded-lg border border-sky-200 bg-white px-2 py-1 text-[12px] font-medium text-slate-800 shadow-md ${bubble === "left" ? "right-full mr-1" : "left-full ml-1"}`}>{RECONSIDERED_NOTE}</span>}
+    </span>
+  );
 }
 
 const CHECKLIST_PAGE_SIZE = 50;
 const CHK_TH = "whitespace-nowrap px-2.5 py-2.5 text-left text-[13px] font-medium text-slate-600";
 const CHK_TD = "px-2.5 py-2.5 align-middle";
+// A line down the left edge of a cell: it separates the three credit columns. Drawn this way (not a table border) so it stays with the frozen header.
+const CHK_LINE = "relative before:pointer-events-none before:absolute before:-top-px before:bottom-0 before:left-0 before:w-px before:bg-slate-300 before:content-['']";
+// A wide list: the spare room goes around the credit columns, not beside the names.
+const CHK_AFTER_CREDITS = "@min-[1060px]:pl-16";
 const CHK_MONO = { fontFamily: "'DM Mono', ui-monospace, monospace" } as const;
 
 /** The small icon button of a row that opens the scholar's SDP history window. */
@@ -1714,11 +1726,11 @@ function ChecklistSection() {
           <colgroup>
             <col className="hidden @min-[940px]:table-column" style={{ width: 112 }} />
             <col />
-            <col style={{ width: 76 }} />
+            <col className="w-[76px] @min-[1060px]:w-[118px]" />
             <col style={{ width: 118 }} />
             <col style={{ width: 118 }} />
             <col style={{ width: 118 }} />
-            {!legacy && <col style={{ width: 150 }} />}
+            {!legacy && <col className="w-[150px] @min-[1060px]:w-[210px]" />}
             <col style={{ width: 72 }} />
           </colgroup>
           <thead className="z-10 bg-[#f8fafd] md:sticky [&>tr:last-child>th]:shadow-[inset_0_-1px_0_#dbe3ee]" style={{ top: "var(--tool-frozen-bottom, 0px)" }}>
@@ -1735,11 +1747,11 @@ function ChecklistSection() {
               <SortableTh label="Scholar ID" sortKey="scholarIdNumber" sortState={sortState} onSort={toggleSort} className={`${CHK_TH} hidden @min-[940px]:table-cell`} />
               <SortableTh label="Scholar name" sortKey="name" sortState={sortState} onSort={toggleSort} className={CHK_TH} />
               <SortableTh label="Year" sortKey="year" sortState={sortState} onSort={toggleSort} className={CHK_TH} />
-              <SortableTh label={<span title="Institutional Volunteerism">Institutional</span>} sortKey="communityService" sortState={sortState} onSort={toggleSort} className={`${CHK_TH} text-center`} />
-              <SortableTh label={<span title="Community Volunteerism">Community</span>} sortKey="communityVolunteerism" sortState={sortState} onSort={toggleSort} className={`${CHK_TH} text-center`} />
-              <SortableTh label={<span title="Formation Program">Formation</span>} sortKey="formationProgram" sortState={sortState} onSort={toggleSort} className={`${CHK_TH} text-center`} />
-              {!legacy && <SortableTh label="SDP result" sortKey="result" sortState={sortState} onSort={toggleSort} className={CHK_TH} />}
-              <th scope="col" className={`${CHK_TH} text-center`}>History</th>
+              <SortableTh label={<span title="Institutional Volunteerism">Institutional</span>} sortKey="communityService" sortState={sortState} onSort={toggleSort} className={`${CHK_TH} ${CHK_LINE} text-center`} />
+              <SortableTh label={<span title="Community Volunteerism">Community</span>} sortKey="communityVolunteerism" sortState={sortState} onSort={toggleSort} className={`${CHK_TH} ${CHK_LINE} text-center`} />
+              <SortableTh label={<span title="Formation Program">Formation</span>} sortKey="formationProgram" sortState={sortState} onSort={toggleSort} className={`${CHK_TH} ${CHK_LINE} text-center`} />
+              {!legacy && <SortableTh label="SDP result" sortKey="result" sortState={sortState} onSort={toggleSort} className={`${CHK_TH} ${CHK_LINE} ${CHK_AFTER_CREDITS}`} />}
+              <th scope="col" className={`${CHK_TH} text-center ${legacy ? CHK_LINE : ""}`}>History</th>
             </tr>
           </thead>
           <tbody>
@@ -1767,17 +1779,17 @@ function ChecklistSection() {
                     )}
                   </td>
                   <td className={`${CHK_TD} whitespace-nowrap text-slate-800`} title={s.yearLevel || undefined}>{shortYear(s.yearLevel)}</td>
-                  <td className={`${CHK_TD} text-center`}><CreditCell credits={s.communityService} owed={owed.get(s.scholarIdNumber)?.communityService} /></td>
-                  <td className={`${CHK_TD} text-center`}><CreditCell credits={s.communityVolunteerism} owed={owed.get(s.scholarIdNumber)?.communityVolunteerism} /></td>
-                  <td className={`${CHK_TD} text-center`}><CreditCell credits={s.formationProgram} owed={owed.get(s.scholarIdNumber)?.formationProgram} /></td>
+                  <td className={`${CHK_TD} ${CHK_LINE} text-center`}><CreditCell credits={s.communityService} owed={owed.get(s.scholarIdNumber)?.communityService} /></td>
+                  <td className={`${CHK_TD} ${CHK_LINE} text-center`}><CreditCell credits={s.communityVolunteerism} owed={owed.get(s.scholarIdNumber)?.communityVolunteerism} /></td>
+                  <td className={`${CHK_TD} ${CHK_LINE} text-center`}><CreditCell credits={s.formationProgram} owed={owed.get(s.scholarIdNumber)?.formationProgram} /></td>
                   {!legacy && (
-                    <td className={CHK_TD}>
+                    <td className={`${CHK_TD} ${CHK_LINE} ${CHK_AFTER_CREDITS} whitespace-nowrap`}>
                       <ComplianceBadge row={s} />
-                      {compliedByReconsideration(s, reconsidered, owed) ? <ReconsideredNote />
-                        : filter === "reconsidered" && reconsidered.has(s.scholarIdNumber) && <ReconsideredNote hint="This scholar's SDP reconsideration for this semester was approved." />}
+                      {compliedByReconsideration(s, reconsidered, owed) ? <ReconsideredDot />
+                        : filter === "reconsidered" && reconsidered.has(s.scholarIdNumber) && <ReconsideredDot hint="This scholar's SDP reconsideration for this semester was approved." />}
                     </td>
                   )}
-                  <td className={`${CHK_TD} text-center`}>
+                  <td className={`${CHK_TD} text-center ${legacy ? CHK_LINE : ""}`}>
                     <HistoryButton name={s.name} onClick={() => setViewingScholar({ scholarIdNumber: s.scholarIdNumber, name: s.name })} />
                   </td>
                 </tr>
@@ -1814,8 +1826,8 @@ function ChecklistSection() {
               ))}
             </dl>
             <div className="mt-2.5 flex items-center justify-between gap-3">
-              {!legacy ? <div><ComplianceBadge row={s} />{compliedByReconsideration(s, reconsidered, owed) ? <ReconsideredNote />
-                        : filter === "reconsidered" && reconsidered.has(s.scholarIdNumber) && <ReconsideredNote hint="This scholar's SDP reconsideration for this semester was approved." />}</div> : <span />}
+              {!legacy ? <div><ComplianceBadge row={s} />{compliedByReconsideration(s, reconsidered, owed) ? <ReconsideredDot bubble="right" />
+                        : filter === "reconsidered" && reconsidered.has(s.scholarIdNumber) && <ReconsideredDot bubble="right" hint="This scholar's SDP reconsideration for this semester was approved." />}</div> : <span />}
               <HistoryButton name={s.name} onClick={() => setViewingScholar({ scholarIdNumber: s.scholarIdNumber, name: s.name })} />
             </div>
           </li>
@@ -1838,7 +1850,7 @@ const SDP_VIEW_ICONS = {
 /** What each view is about (behind the "i" beside the title). */
 const SDP_VIEW_ABOUT = {
   activities: <p>Manage staff-created SDP activities.</p>,
-  checklist: <p>Each scholar's SDP credits and whether they <strong>complied</strong> in the chosen semester: at least 3 credits in each of the 3 categories, counting credit carried over from earlier semesters. Summer has no SDP requirement. A scholar whose <strong>SDP reconsideration was approved</strong> also counts as complied (marked “Reconsideration approved”), even with fewer credits; the credits that were lacking are added to the next semester.</p>,
+  checklist: <p>Each scholar's SDP credits and whether they <strong>complied</strong> in the chosen semester: at least 3 credits in each of the 3 categories, counting credit carried over from earlier semesters. Summer has no SDP requirement. A scholar whose <strong>SDP reconsideration was approved</strong> also counts as complied (marked with a small <strong>R</strong> circle beside Complied), even with fewer credits; the credits that were lacking are added to the next semester.</p>,
   required: <p>Change how many SDP credits scholars need in a semester. The standard is <strong>3 credits in each of the 3 categories</strong>. Pick a semester, narrow the list with the filters (or tick scholars), then type the new number. Credits added after an approved SDP reconsideration stay on top. Every scholar changed is <strong>notified</strong> and sees the new number on their SDP tab, and each change is kept in a history.</p>,
   progress: <p>Pictures scholars took to confirm their attendance. Approving a picture gives the attendance and the SDP credit; a rejected picture has to be taken again.</p>,
 };

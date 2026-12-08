@@ -27,9 +27,11 @@ check("2 no note for a scholar who is not Complied, is not in the approved list,
   N.compliedByReconsideration(row("A", 0, 0, 0, false), approved, owed) === false && N.compliedByReconsideration(row("Z", 0, 0, 0), approved, owed) === false
   && N.compliedByReconsideration(row("A", 0, 0, 0, null, false), approved, owed) === false && N.compliedByReconsideration(row("A", 0, 0, 0, true, false), approved, owed) === false);
 const tab = src("src/sead/pages/SDPMonitoringTab.tsx"), api = src("src/sead/sdpMonitorApi.ts");
-check("3 the Checklist asks for the approved ones of the page being shown, writes the note under the Complied chip in the table AND on the phone card, explains the rule above the list; the credits, the chip and the result are not changed",
-  /fetchSdpReconsidered\(chosen\.schoolYear, chosen\.term, pagedIds\)/.test(tab) && (tab.match(/compliedByReconsideration\(s, reconsidered, owed\) && <ReconsideredNote \/>/g) ?? []).length === 2
+check("3 the Checklist asks for the approved ones of the page being shown, puts the small circle beside the Complied chip in the table AND on the phone card, explains the rule above the list; the credits, the chip and the result are not changed",
+  /fetchSdpReconsidered\(chosen\.schoolYear, chosen\.term, pagedIds\)/.test(tab) && (tab.match(/compliedByReconsideration\(s, reconsidered, owed\) \? <ReconsideredDot/g) ?? []).length === 2 && /aria-label=\{RECONSIDERED_NOTE\}/.test(tab)
   && /Reconsideration approved/.test(src("src/lib/sdpChecklistNote.ts")) && /SDP reconsideration was approved<\/strong> also counts as complied/.test(tab) && /<ComplianceBadge row=\{s\} \/>/.test(tab) && !/s\.missing/.test(tab));
 check("4 the call is read-only, sends only the scholars of the page, and without the database update the answer is 'nobody' (no note, nothing breaks)",
   /rpc\("scholars_sdp_reconsidered", \{ p_school_year: schoolYear, p_semester: semester, p_ids: ids \}\)/.test(api) && /if \(error \|\| !Array\.isArray\(data\)\) return out;/.test(api.slice(api.indexOf("fetchSdpReconsidered"))));
+check("5 lines separate the three credit columns and close them off before the result (headings and rows)",
+  /const CHK_LINE = /.test(tab) && (tab.match(/\$\{CHK_TH\} \$\{CHK_LINE\}/g) ?? []).length === 4 && (tab.match(/\$\{CHK_TD\} \$\{CHK_LINE\}/g) ?? []).length === 4);
 console.log(`\n${passed} passed`);
