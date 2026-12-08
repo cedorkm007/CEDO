@@ -1320,8 +1320,10 @@ function ReconsideredDot({ hint = RECONSIDERED_HINT, bubble = "left" }: { hint?:
 const CHECKLIST_PAGE_SIZE = 50;
 const CHK_TH = "whitespace-nowrap px-2.5 py-2.5 text-left text-[13px] font-medium text-slate-600";
 const CHK_TD = "px-2.5 py-2.5 align-middle";
-// A line down the left edge of a cell: it separates the three credit columns. Drawn this way (not a table border) so it stays with the frozen header.
-const CHK_LINE = "relative before:pointer-events-none before:absolute before:-top-px before:bottom-0 before:left-0 before:w-px before:bg-slate-300 before:content-['']";
+// The three credit columns read as one soft panel. The tint is see-through, so the row's hover colour still shows.
+const CHK_CREDIT = "bg-[#0077b6]/[0.045]";
+// A short, pale divider between two of them. Drawn this way (not a table border) so it stays with the frozen header.
+const CHK_DIVIDER = "relative before:pointer-events-none before:absolute before:top-2.5 before:bottom-2.5 before:left-0 before:w-px before:rounded-full before:bg-[#cfdcec] before:content-['']";
 // A wide list: the spare room goes around the credit columns, not beside the names.
 const CHK_AFTER_CREDITS = "@min-[1080px]:pl-20";
 const CHK_MONO = { fontFamily: "'DM Mono', ui-monospace, monospace" } as const;
@@ -1738,8 +1740,8 @@ function ChecklistSection() {
               {/* the download buttons sit over the first columns; one cell fewer when the Scholar ID column is not shown */}
               <td colSpan={3} className="hidden px-2.5 pt-2 align-middle @min-[940px]:table-cell">{downloadBar}</td>
               <td colSpan={2} className="px-2.5 pt-2 align-middle @min-[940px]:hidden">{downloadBar}</td>
-              <th scope="colgroup" colSpan={3} className="px-2.5 pt-2.5 pb-0 align-bottom text-center text-[11.5px] font-semibold uppercase tracking-wide text-slate-500">
-                <span className="block whitespace-nowrap border-b border-slate-300 pb-1">SDP credits · 3 needed each</span>
+              <th scope="colgroup" colSpan={3} className="h-full p-0 pt-2 align-bottom text-center text-[11.5px] font-semibold uppercase tracking-wide text-slate-500">
+                <span className={`flex h-full min-h-7 items-end justify-center whitespace-nowrap rounded-t-xl px-2.5 pb-0.5 ${CHK_CREDIT}`}>SDP credits · 3 needed each</span>
               </th>
               <td colSpan={legacy ? 1 : 2} />
             </tr>
@@ -1747,11 +1749,11 @@ function ChecklistSection() {
               <SortableTh label="Scholar ID" sortKey="scholarIdNumber" sortState={sortState} onSort={toggleSort} className={`${CHK_TH} hidden @min-[940px]:table-cell`} />
               <SortableTh label="Scholar name" sortKey="name" sortState={sortState} onSort={toggleSort} className={CHK_TH} />
               <SortableTh label="Year" sortKey="year" sortState={sortState} onSort={toggleSort} className={CHK_TH} />
-              <SortableTh label={<span title="Institutional Volunteerism">Institutional</span>} sortKey="communityService" sortState={sortState} onSort={toggleSort} className={`${CHK_TH} ${CHK_LINE} text-center`} />
-              <SortableTh label={<span title="Community Volunteerism">Community</span>} sortKey="communityVolunteerism" sortState={sortState} onSort={toggleSort} className={`${CHK_TH} ${CHK_LINE} text-center`} />
-              <SortableTh label={<span title="Formation Program">Formation</span>} sortKey="formationProgram" sortState={sortState} onSort={toggleSort} className={`${CHK_TH} ${CHK_LINE} text-center`} />
-              {!legacy && <SortableTh label="SDP result" sortKey="result" sortState={sortState} onSort={toggleSort} className={`${CHK_TH} ${CHK_LINE} ${CHK_AFTER_CREDITS}`} />}
-              <th scope="col" className={`${CHK_TH} text-center ${legacy ? CHK_LINE : ""}`}>History</th>
+              <SortableTh label={<span title="Institutional Volunteerism">Institutional</span>} sortKey="communityService" sortState={sortState} onSort={toggleSort} className={`${CHK_TH} ${CHK_CREDIT} text-center`} />
+              <SortableTh label={<span title="Community Volunteerism">Community</span>} sortKey="communityVolunteerism" sortState={sortState} onSort={toggleSort} className={`${CHK_TH} ${CHK_CREDIT} ${CHK_DIVIDER} text-center`} />
+              <SortableTh label={<span title="Formation Program">Formation</span>} sortKey="formationProgram" sortState={sortState} onSort={toggleSort} className={`${CHK_TH} ${CHK_CREDIT} ${CHK_DIVIDER} text-center`} />
+              {!legacy && <SortableTh label="SDP result" sortKey="result" sortState={sortState} onSort={toggleSort} className={`${CHK_TH} ${CHK_AFTER_CREDITS}`} />}
+              <th scope="col" className={`${CHK_TH} text-center`}>History</th>
             </tr>
           </thead>
           <tbody>
@@ -1779,17 +1781,17 @@ function ChecklistSection() {
                     )}
                   </td>
                   <td className={`${CHK_TD} whitespace-nowrap text-slate-800`} title={s.yearLevel || undefined}>{shortYear(s.yearLevel)}</td>
-                  <td className={`${CHK_TD} ${CHK_LINE} text-center`}><CreditCell credits={s.communityService} owed={owed.get(s.scholarIdNumber)?.communityService} /></td>
-                  <td className={`${CHK_TD} ${CHK_LINE} text-center`}><CreditCell credits={s.communityVolunteerism} owed={owed.get(s.scholarIdNumber)?.communityVolunteerism} /></td>
-                  <td className={`${CHK_TD} ${CHK_LINE} text-center`}><CreditCell credits={s.formationProgram} owed={owed.get(s.scholarIdNumber)?.formationProgram} /></td>
+                  <td className={`${CHK_TD} ${CHK_CREDIT} text-center`}><CreditCell credits={s.communityService} owed={owed.get(s.scholarIdNumber)?.communityService} /></td>
+                  <td className={`${CHK_TD} ${CHK_CREDIT} ${CHK_DIVIDER} text-center`}><CreditCell credits={s.communityVolunteerism} owed={owed.get(s.scholarIdNumber)?.communityVolunteerism} /></td>
+                  <td className={`${CHK_TD} ${CHK_CREDIT} ${CHK_DIVIDER} text-center`}><CreditCell credits={s.formationProgram} owed={owed.get(s.scholarIdNumber)?.formationProgram} /></td>
                   {!legacy && (
-                    <td className={`${CHK_TD} ${CHK_LINE} ${CHK_AFTER_CREDITS} whitespace-nowrap`}>
+                    <td className={`${CHK_TD} ${CHK_AFTER_CREDITS} whitespace-nowrap`}>
                       <ComplianceBadge row={s} />
                       {compliedByReconsideration(s, reconsidered, owed) ? <ReconsideredDot />
                         : filter === "reconsidered" && reconsidered.has(s.scholarIdNumber) && <ReconsideredDot hint="This scholar's SDP reconsideration for this semester was approved." />}
                     </td>
                   )}
-                  <td className={`${CHK_TD} text-center ${legacy ? CHK_LINE : ""}`}>
+                  <td className={`${CHK_TD} text-center`}>
                     <HistoryButton name={s.name} onClick={() => setViewingScholar({ scholarIdNumber: s.scholarIdNumber, name: s.name })} />
                   </td>
                 </tr>
