@@ -35,4 +35,14 @@ test("the scholar's SDP tab accepts a requirement of 0, shows what CEDO changed 
   assert.ok(panel.includes('data-testid="sdp-requirement-changed"') && panel.includes("CEDO changed the credits you need this semester:") && panel.includes("owedNow &&") && panel.includes("need > 0 ?"));
 });
 test("the SQL file and its undo exist", () => { for (const f of ["supabase_migration_sdp_required_credits.sql", "undo_sdp_required_credits.sql"]) assert.ok(fs.existsSync(path.join(root, f)), f); });
+test("arranged like the SDP Checklist: Semester beside the view buttons; 'All' and 'Changed here' tabs with the filters and search in the frozen top; the upcoming note behind the circle; the table header frozen", () => {
+  const s = sec.split("\r\n").join("\n"), between = (a, b) => s.slice(s.indexOf(a), s.indexOf(b, s.indexOf(a)));
+  assert.ok(between("<ToolHeaderBesideViews>", "</ToolHeaderBesideViews>").includes('label="Semester"'));
+  const top = between("<ToolHeaderTabs>", "</ToolHeaderTabs>");
+  for (const k of ['{ key: "all"', '{ key: "changed"', "Filter by year level", "Filter by school", "Filter by course", "Search by name or Scholar ID", "Clear filters"]) assert.ok(top.includes(k), k);
+  assert.ok(top.indexOf('{ key: "all"') < top.indexOf('{ key: "changed"'), "All is first");
+  assert.ok(between("<AnnouncementDot", "</AnnouncementDot>").includes('data-testid="required-upcoming-note"'));
+  const head = between("<thead", "</thead>");
+  assert.ok(head.includes("@min-[840px]:sticky") && head.includes('top: "var(--tool-frozen-bottom, 0px)"') && head.includes("SDP credits needed") && s.includes("@min-[840px]:overflow-clip"));
+});
 console.log(`\n${passed} passed`);

@@ -12,10 +12,14 @@ import { fetchAcademicPeriods } from "@/lib/academicPeriodsApi";
 import { fetchCurrentGradingPeriod, type GradingPeriod } from "../scholarsGradesMonitoringApi";
 import { nextRegularSemester, normalizeTerm, periodKey, periodOptions, termLabel, type AcademicPeriod } from "@/lib/academicPeriods";
 import { shortYear } from "@/lib/renewalTableView";
+import { ToolTabs, ToolHeaderTabs, ToolHeaderBesideViews, ToolHeaderByChosenView } from "@/app/components/ToolHeader";
+import { AnnouncementDot } from "./AnnouncementDot";
 
 const PAGE_SIZE = 50;
 const STANDARD = 3;
 const CATS = SDP_CATEGORIES.map(c => c.key) as SDPCategory[];
+/** The column names, as on the SDP Checklist (the full name is the tooltip). */
+const SHORT_CATEGORY: Record<SDPCategory, string> = { community_service: "Institutional", community_volunteerism: "Community", formation_program: "Formation" };
 const labelOf = (k: string) => SDP_CATEGORIES.find(c => c.key === k)?.label ?? k;
 const TH = "whitespace-nowrap px-2.5 py-2.5 text-left text-[13px] font-medium text-slate-600";
 const TD = "px-2.5 py-2.5 align-middle";
@@ -156,6 +160,7 @@ export function RequiredCreditsSection() {
   const toggleOne = (id: string) => setSelected(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const togglePage = () => setSelected(s => { const n = new Set(s); if (allOnPage) pageIds.forEach(id => n.delete(id)); else pageIds.forEach(id => n.add(id)); return n; });
   const useSelected = target === "selected" && selected.size > 0;
+  const shownTotal = loading ? "…" : total.toLocaleString();
   const howMany = useSelected ? selected.size : total;
 
   const parsed = { community_service: parseCredits(vals.community_service), community_volunteerism: parseCredits(vals.community_volunteerism), formation_program: parseCredits(vals.formation_program) };
@@ -206,41 +211,51 @@ export function RequiredCreditsSection() {
     <div>
       {needsUpdate && <p role="alert" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[13.5px] text-amber-950">{error || "This tab needs the latest database update (supabase_migration_sdp_required_credits.sql). Please ask the IT admin to run it."}</p>}
 
-      <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-3">
-        <PeriodSelect label="Semester" options={periodChoices} value={effectiveKey} onChange={setViewKey} />
-        <div className="flex w-full max-w-sm items-center gap-2 rounded-lg border border-[#e6ecf5] bg-white px-3 py-2">
-          <Search size={15} className="text-slate-500" aria-hidden="true" />
-          <input value={searchInput} onChange={e => setSearchInput(e.target.value)} placeholder="Search by name or Scholar ID…" aria-label="Search by name or Scholar ID" className="w-full text-sm outline-none" />
+      {/* Arranged like the SDP Checklist: Semester beside the view buttons; the tabs, filters and search in the frozen top. */}
+      <ToolHeaderBesideViews>
+        <PeriodSelect label="Semester" options={periodChoices} value={effectiveKey} onChange={setViewKey} className="min-w-[21rem] flex-1 justify-end" />
+      </ToolHeaderBesideViews>
+      <ToolHeaderTabs>
+        <div className="pb-3">
+          <ToolTabs<"all" | "changed"> label="Which scholars" value={filter.onlyChanged ? "changed" : "all"} onChange={v => setFilter(f => ({ ...f, onlyChanged: v === "changed" }))} tabs={[
+            { key: "all", label: filter.onlyChanged ? "All" : `All (${shownTotal})` },
+            { key: "changed", label: <span title="Only scholars whose requirement was changed here">{filter.onlyChanged ? `Changed here (${shownTotal})` : "Changed here"}</span> },
+          ]}>
+            <div className="flex min-w-[min(48rem,100%)] flex-1 flex-wrap items-center gap-x-3 gap-y-2 py-1.5" role="group" aria-label="Filters">
+              <label className="flex shrink-0 items-center gap-2 text-[13px] font-semibold text-slate-700">Year level
+                <select value={filter.yearLevel} onChange={e => setFilter(f => ({ ...f, yearLevel: e.target.value }))} className={SELECT} aria-label="Filter by year level">
+                  <option value="">All</option>{options.yearLevels.map(y => <option key={y} value={y}>{shortYear(y)}</option>)}
+                </select>
+              </label>
+              <label className="flex shrink-0 items-center gap-2 text-[13px] font-semibold text-slate-700">School
+                <select value={filter.school} onChange={e => setFilter(f => ({ ...f, school: e.target.value }))} className={`${SELECT} w-[8.5rem]`} aria-label="Filter by school">
+                  <option value="">All</option>{options.schools.map(s => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </label>
+              <label className="flex shrink-0 items-center gap-2 text-[13px] font-semibold text-slate-700">Course
+                <select value={filter.course} onChange={e => setFilter(f => ({ ...f, course: e.target.value }))} className={`${SELECT} w-[8.5rem]`} aria-label="Filter by course">
+                  <option value="">All</option>{options.courses.map(s => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </label>
+              <div className="flex min-w-[10rem] flex-1 items-center gap-2 rounded-lg border border-[#e6ecf5] bg-white px-3 py-2">
+                <Search size={15} className="shrink-0 text-slate-500" aria-hidden="true" />
+                <input value={searchInput} onChange={e => setSearchInput(e.target.value)} placeholder="Search by name or Scholar ID…" aria-label="Search by name or Scholar ID" className="w-full min-w-0 text-sm outline-none" />
+                {filtering && <button type="button" onClick={() => { setSearchInput(""); setFilter(EMPTY_REQUIRED_FILTER); }} className="shrink-0 text-[12.5px] font-bold text-[#0077b6] underline underline-offset-2">Clear filters</button>}
+              </div>
+            </div>
+          </ToolTabs>
         </div>
-      </div>
-      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2" role="group" aria-label="Filters">
-        <label className="flex items-center gap-2 text-[13px] font-semibold text-slate-700">Year level
-          <select value={filter.yearLevel} onChange={e => setFilter(f => ({ ...f, yearLevel: e.target.value }))} className={SELECT} aria-label="Filter by year level">
-            <option value="">All</option>{options.yearLevels.map(y => <option key={y} value={y}>{shortYear(y)}</option>)}
-          </select>
-        </label>
-        <label className="flex items-center gap-2 text-[13px] font-semibold text-slate-700">School
-          <select value={filter.school} onChange={e => setFilter(f => ({ ...f, school: e.target.value }))} className={`${SELECT} max-w-[16rem]`} aria-label="Filter by school">
-            <option value="">All</option>{options.schools.map(s => <option key={s} value={s}>{s}</option>)}
-          </select>
-        </label>
-        <label className="flex items-center gap-2 text-[13px] font-semibold text-slate-700">Course
-          <select value={filter.course} onChange={e => setFilter(f => ({ ...f, course: e.target.value }))} className={`${SELECT} max-w-[16rem]`} aria-label="Filter by course">
-            <option value="">All</option>{options.courses.map(s => <option key={s} value={s}>{s}</option>)}
-          </select>
-        </label>
-        <label className="flex items-center gap-2 text-[13px] font-semibold text-slate-700">
-          <input type="checkbox" checked={filter.onlyChanged} onChange={e => setFilter(f => ({ ...f, onlyChanged: e.target.checked }))} className="h-4 w-4 accent-[#062444]" />
-          Only scholars whose requirement was changed here
-        </label>
-        {filtering && <button type="button" onClick={() => { setSearchInput(""); setFilter(EMPTY_REQUIRED_FILTER); }} className="text-[13px] font-bold text-[#0077b6] underline underline-offset-2">Clear filters</button>}
-      </div>
+      </ToolHeaderTabs>
 
       {chosen && effectiveKey === upcomingKey && (
-        <p role="status" data-testid="required-upcoming-note" className="mb-4 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-[13.5px] text-sky-900">
-          <strong>{chosenLabel}</strong> is not the current semester yet. A change is saved now and counts for that semester. Scholars are notified right away, but their SDP tab shows the new numbers
-          only once that semester applies to them (it becomes current, or their renewal for it is confirmed).
-        </p>
+        <ToolHeaderByChosenView>
+          <AnnouncementDot label="Announcements about this semester">
+            <p role="status" data-testid="required-upcoming-note" className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-[13.5px] text-sky-900">
+              <strong>{chosenLabel}</strong> is not the current semester yet. A change is saved now and counts for that semester. Scholars are notified right away, but their SDP tab shows the new numbers
+              only once that semester applies to them (it becomes current, or their renewal for it is confirmed).
+            </p>
+          </AnnouncementDot>
+        </ToolHeaderByChosenView>
       )}
 
       {/* The change */}
@@ -279,17 +294,36 @@ export function RequiredCreditsSection() {
       </section>
 
       {/* The list */}
-      <div className="overflow-x-auto rounded-2xl border border-[#e6ecf5] bg-white">
-        <table className="w-full min-w-[760px] border-collapse text-left text-[13.5px] text-slate-900" aria-busy={loading}>
+      <div className="@container">
+      {/* relative: keeps the hidden screen-reader labels inside this box, so a phone does not stretch the whole page */}
+      <div className="relative overflow-x-auto rounded-2xl border border-[#e6ecf5] bg-white @min-[840px]:overflow-clip">
+        <table className="w-full min-w-[840px] table-fixed border-collapse text-left text-[13.5px] text-slate-900" aria-busy={loading}>
           <caption className="sr-only">Scholars and the SDP credits each needs in the chosen semester</caption>
-          <thead>
+          <colgroup>
+            <col style={{ width: 44 }} />
+            <col />
+            <col style={{ width: 70 }} />
+            <col style={{ width: 112 }} />
+            <col style={{ width: 112 }} />
+            <col style={{ width: 112 }} />
+            <col style={{ width: 170 }} />
+            <col style={{ width: 56 }} />
+          </colgroup>
+          <thead className="z-10 bg-[#f8fafd] @min-[840px]:sticky [&>tr:last-child>th]:shadow-[inset_0_-1px_0_#dbe3ee]" style={{ top: "var(--tool-frozen-bottom, 0px)" }}>
+            <tr className="bg-[#f8fafd]">
+              <td colSpan={3} />
+              <th scope="colgroup" colSpan={3} className="px-2.5 pt-2.5 pb-0 text-center text-[11.5px] font-semibold uppercase tracking-wide text-slate-500">
+                <span className="block whitespace-nowrap border-b border-slate-300 pb-1">SDP credits needed</span>
+              </th>
+              <td colSpan={2} />
+            </tr>
             <tr className="bg-[#f8fafd] align-bottom">
-              <th className={`${TH} w-10`}><input type="checkbox" checked={allOnPage} onChange={togglePage} aria-label="Tick every scholar on this page" className="h-4 w-4 accent-[#062444]" /></th>
+              <th className={TH}><input type="checkbox" checked={allOnPage} onChange={togglePage} aria-label="Tick every scholar on this page" className="h-4 w-4 accent-[#062444]" /></th>
               <th className={TH}>Scholar</th>
               <th className={TH}>Year</th>
-              {SDP_CATEGORIES.map(c => <th key={c.key} className={`${TH} text-center`}>{c.label}<span className="block text-[11.5px] font-normal text-slate-500">credits needed</span></th>)}
+              {SDP_CATEGORIES.map(c => <th key={c.key} className={`${TH} text-center`} title={c.label}>{SHORT_CATEGORY[c.key]}</th>)}
               <th className={TH}>Reason</th>
-              <th className={`${TH} w-14`}><span className="sr-only">History</span></th>
+              <th className={TH}><span className="sr-only">History</span></th>
             </tr>
           </thead>
           <tbody>
@@ -310,6 +344,7 @@ export function RequiredCreditsSection() {
             {loading && rows.length === 0 && <tr><td colSpan={8} className="px-4 py-8 text-center text-[13.5px] text-slate-500">Loading…</td></tr>}
           </tbody>
         </table>
+      </div>
       </div>
       {error && !needsUpdate && <p role="alert" className="mt-3 text-[13px] text-red-700">{error}</p>}
       <ListPagination page={Math.min(page, totalPages)} totalPages={totalPages} onPageChange={setPage} filteredCount={total} pageSize={PAGE_SIZE} />
