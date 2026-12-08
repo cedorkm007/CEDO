@@ -204,11 +204,6 @@ export function RequiredCreditsSection() {
 
   return (
     <div>
-      <p className="mb-4 text-sm text-slate-600">
-        Change how many SDP credits scholars need in a semester. The standard is <strong>{STANDARD} credits in each of the 3 categories</strong>. Pick a semester, narrow the list with the filters (or tick scholars), then type the new number.
-        Credits added after an approved SDP reconsideration stay on top. Every scholar changed is <strong>notified</strong> and sees the new number on their SDP tab, and each change is kept in a history.
-      </p>
-
       {needsUpdate && <p role="alert" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[13.5px] text-amber-950">{error || "This tab needs the latest database update (supabase_migration_sdp_required_credits.sql). Please ask the IT admin to run it."}</p>}
 
       <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-3">
