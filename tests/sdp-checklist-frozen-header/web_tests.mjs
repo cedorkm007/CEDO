@@ -41,4 +41,14 @@ check("6 the table header is frozen under the page's frozen top, and nothing aro
 check("7 only the checklist changes: the other views keep their space under the header, and tabs without extra content look as before",
   tab.includes('<div className={section === "checklist" ? "" : "mt-4"}>') && header.includes('if (!children) return list("w-full border-b border-border");'));
 
+// ── The renewal notices behind the announcement circle ──
+const dot = src("src/sead/components/AnnouncementDot.tsx");
+const behind = between("<AnnouncementDot", "</AnnouncementDot>");
+check("8 the three renewal notices are behind the circle beside the 'SDP Checklist' button; the 'you are viewing another semester' warning stays on the page",
+  ["sdp-renewal-ongoing-note", "sdp-renewal-semester-note", "sdp-before-renewal-note"].every(id => behind.includes(`data-testid="${id}"`)) && !behind.includes("You are viewing")
+  && section.includes("You are viewing") && section.includes("<ToolHeaderByChosenView>") && header.includes("{view === v.key && <span ref={setByChosenViewSlot}"));
+check("9 no circle when there is nothing to announce",
+  section.includes("{renewal && (renewal.ongoing || effectiveKey === renewalKey || effectiveKey === currentKey) && ("));
+check("10 the circle shines every 30 seconds, stops while it is open, and closes on Escape or a click elsewhere",
+  dot.includes("animation: announce-shine 30s ease-in-out infinite") && dot.includes("data-shine={!open}") && dot.includes('e.key === "Escape"') && dot.includes('addEventListener("mousedown", away)'));
 console.log(`\n${passed} passed`);
