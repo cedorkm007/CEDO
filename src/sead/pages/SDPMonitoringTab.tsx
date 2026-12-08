@@ -32,7 +32,7 @@ import { exportTableAsPdf } from "../pdfTableExport";
 import { generateScholarsInformationReport } from "@/lib/docGenerator";
 import { ExportButton } from "@/app/components/ExportButtons";
 import { useRealtimeRefresh } from "@/app/useRealtimeRefresh";
-import { ToolPage, ToolTabs, ToolHeaderTabs, ToolHeaderAction } from "@/app/components/ToolHeader";
+import { ToolPage, ToolTabs, ToolHeaderTabs, ToolHeaderAction, ToolHeaderBesideViews } from "@/app/components/ToolHeader";
 import { MonitorsSection } from "../components/MonitorsSection";
 import { BarangayClusterPicker } from "../components/BarangayClusterPicker";
 import { SubCategorySelect } from "../components/SubCategorySelect";
@@ -1578,16 +1578,56 @@ function ChecklistSection() {
   }
   useEffect(() => { setExportNote(""); setExportError(""); }, [search, filter, yearLevel, effectiveKey]);
 
+  // "All" always says how many; another tab says it while it is the one being viewed.
+  const selectedTab: ComplianceFilter = isCompliedFilter(filter) ? "complied" : filter;
+  const tabLabel = (name: string, key: ComplianceFilter, n: number | null) => (selectedTab === key ? `${name} (${shown(n)})` : name);
+  const searchBox = (
+    <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-[#e6ecf5] bg-white px-3 py-2">
+      <Search size={15} className="shrink-0 text-slate-500" aria-hidden="true" />
+      <input value={searchInput} onChange={e => setSearchInput(e.target.value)} placeholder="Search by name or Scholar ID…" aria-label="Search by name or Scholar ID"
+        className="w-full min-w-0 text-sm outline-none" />
+    </div>
+  );
+  const downloadBar = (
+    <div className="flex flex-wrap items-center gap-1 text-left" data-testid="sdp-checklist-export">
+      <span className="text-[12px] font-semibold text-slate-700">Download<span className="@max-[939px]:hidden"> this list</span></span>
+      <ExportButton format="csv" label="Spreadsheet" className="@max-[939px]:px-1.5" busyLabel="Preparing…" busy={exporting === "csv"} disabled={exporting !== null || loading || matchCount === 0} onClick={() => setAskContacts("csv")} />
+      <ExportButton format="word" className="@max-[939px]:px-1.5" busyLabel="Preparing…" busy={exporting === "word"} disabled={exporting !== null || loading || matchCount === 0} onClick={() => setAskContacts("word")} />
+      <ExportButton format="pdf" className="@max-[939px]:px-1.5" busyLabel="Preparing…" busy={exporting === "pdf"} disabled={exporting !== null || loading || matchCount === 0} onClick={() => setAskContacts("pdf")} />
+      {exportNote && <span role="status" className="text-[12.5px] font-normal text-slate-600">{exportNote}</span>}
+      {exportError && <span role="alert" className="text-[12.5px] font-normal text-red-700">Could not download: {exportError}</span>}
+    </div>
+  );
+
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 mb-4">
-        <PeriodSelect label="Semester" options={options} value={effectiveKey} onChange={setViewKey} />
-        <div className="flex items-center gap-2 bg-white border border-[#e6ecf5] rounded-lg px-3 py-2 w-full max-w-sm">
-          <Search size={15} className="text-slate-500" aria-hidden="true" />
-          <input value={searchInput} onChange={e => setSearchInput(e.target.value)} placeholder="Search by name or Scholar ID…" aria-label="Search by name or Scholar ID"
-            className="w-full text-sm outline-none" />
+      <ToolHeaderBesideViews>
+        <PeriodSelect label="Semester" options={options} value={effectiveKey} onChange={setViewKey} className="min-w-[21rem] flex-1 justify-end" />
+      </ToolHeaderBesideViews>
+      {/* The space under the line is part of the frozen top, so the table header below it does not move when scrolling starts. */}
+      <ToolHeaderTabs>
+        <div className="pb-3">
+          {!summer && !legacy ? (
+            <ToolTabs<ComplianceFilter> label="Filter by SDP result" value={selectedTab} onChange={setFilter} tabs={[
+              { key: "all", label: `All (${shown(counts.all)})` },
+              { key: "complied", label: tabLabel("Complied", "complied", counts.complied) },
+              { key: "not_complied", label: tabLabel("Not complied", "not_complied", counts.notComplied) },
+              ...(serverPaging && reconOffered ? [{ key: "reconsidered" as const, label: tabLabel("Reconsideration approved", "reconsidered", reconCount) }] : []),
+            ]}>
+              <div className="flex min-w-[min(22rem,100%)] flex-1 items-center gap-4 py-1.5">
+                <label className="flex shrink-0 items-center gap-2 text-[13px] font-semibold text-slate-700">
+                  Year level
+                  <select value={yearLevel} onChange={e => setYearLevel(e.target.value)} aria-label="Filter by year level" className="rounded-lg border border-[#e6ecf5] bg-white px-2.5 py-1.5 text-[13px] font-normal text-[#062444]">
+                    <option value="">All</option>
+                    {CHECKLIST_YEAR_LEVELS.map(y => <option key={y} value={y}>{shortYear(y)}</option>)}
+                  </select>
+                </label>
+                {searchBox}
+              </div>
+            </ToolTabs>
+          ) : <div className="flex border-b border-border py-1.5">{searchBox}</div>}
         </div>
-      </div>
+      </ToolHeaderTabs>
 
       {renewal?.ongoing && (
         <p role="status" data-testid="sdp-renewal-ongoing-note" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[13.5px] text-amber-950">
@@ -1614,27 +1654,6 @@ function ChecklistSection() {
         </p>
       )}
 
-      {!summer && !legacy && (
-        <ToolHeaderTabs>
-          <ToolTabs<ComplianceFilter> label="Filter by SDP result" value={isCompliedFilter(filter) ? "complied" : filter} onChange={setFilter} tabs={[
-            { key: "all", label: `All (${shown(counts.all)})` },
-            { key: "complied", label: `Complied (${shown(counts.complied)})` },
-            { key: "not_complied", label: `Not complied (${shown(counts.notComplied)})` },
-            ...(serverPaging && reconOffered ? [{ key: "reconsidered" as const, label: `Reconsideration approved (${shown(reconCount)})` }] : []),
-          ]} />
-        </ToolHeaderTabs>
-      )}
-      {!summer && !legacy && (
-        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <label className="flex items-center gap-2 text-[13px] font-semibold text-slate-700">
-          Year level
-          <select value={yearLevel} onChange={e => setYearLevel(e.target.value)} aria-label="Filter by year level" className="rounded-lg border border-[#e6ecf5] bg-white px-2.5 py-1.5 text-[13px] font-normal text-[#062444]">
-            <option value="">All</option>
-            {CHECKLIST_YEAR_LEVELS.map(y => <option key={y} value={y}>{shortYear(y)}</option>)}
-          </select>
-        </label>
-        </div>
-      )}
       {!summer && !legacy && recon && isCompliedFilter(filter) && (
         <div className="mb-4" data-testid="sdp-exclude-reconsidered">
           <label className="inline-flex items-center gap-2 text-[13px] font-semibold text-slate-700">
@@ -1647,14 +1666,6 @@ function ChecklistSection() {
           </p>
         </div>
       )}
-      <div className="mb-4 flex flex-wrap items-center gap-2" data-testid="sdp-checklist-export">
-        <span className="text-[13px] font-semibold text-slate-700">Download this list</span>
-        <ExportButton format="csv" label="Spreadsheet" busyLabel="Preparing…" busy={exporting === "csv"} disabled={exporting !== null || loading || matchCount === 0} onClick={() => setAskContacts("csv")} />
-        <ExportButton format="word" busyLabel="Preparing…" busy={exporting === "word"} disabled={exporting !== null || loading || matchCount === 0} onClick={() => setAskContacts("word")} />
-        <ExportButton format="pdf" busyLabel="Preparing…" busy={exporting === "pdf"} disabled={exporting !== null || loading || matchCount === 0} onClick={() => setAskContacts("pdf")} />
-        {exportNote && <span role="status" className="text-[13px] text-slate-600">{exportNote}</span>}
-        {exportError && <span role="alert" className="text-[13px] text-red-700">Could not download: {exportError}</span>}
-      </div>
       {askContacts && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="checklist-contacts-title" onKeyDown={e => { if (e.key === "Escape") setAskContacts(null); }}>
           <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
@@ -1682,7 +1693,7 @@ function ChecklistSection() {
 
       {/* The room the list has (the container's width, not the screen's): a table from a medium width up (the Scholar ID joins it when there is room for it), one card per scholar below that. */}
       <div className="@container">
-      <div className="hidden @min-[800px]:block rounded-2xl border border-[#e6ecf5] bg-white overflow-hidden">
+      <div className="hidden @min-[800px]:block rounded-2xl border border-[#e6ecf5] bg-white overflow-clip">
         <table className="w-full table-fixed border-collapse text-left text-[13.5px] text-slate-900" aria-busy={loading}>
           <caption className="sr-only">Scholars' SDP credits and result for the chosen semester</caption>
           <colgroup>
@@ -1695,21 +1706,25 @@ function ChecklistSection() {
             {!legacy && <col style={{ width: 150 }} />}
             <col style={{ width: 72 }} />
           </colgroup>
-          <thead>
-            <tr className="bg-[#f8fafd] align-bottom">
-              <SortableTh label="Scholar ID" sortKey="scholarIdNumber" sortState={sortState} onSort={toggleSort} className={`${CHK_TH} hidden @min-[940px]:table-cell`} rowSpan={2} />
-              <SortableTh label="Scholar name" sortKey="name" sortState={sortState} onSort={toggleSort} className={CHK_TH} rowSpan={2} />
-              <SortableTh label="Year" sortKey="year" sortState={sortState} onSort={toggleSort} className={CHK_TH} rowSpan={2} />
-              <th scope="colgroup" colSpan={3} className="px-2.5 pt-2.5 pb-0 text-center text-[11.5px] font-semibold uppercase tracking-wide text-slate-500">
+          <thead className="z-10 bg-[#f8fafd] md:sticky [&>tr:last-child>th]:shadow-[inset_0_-1px_0_#dbe3ee]" style={{ top: "var(--tool-frozen-bottom, 0px)" }}>
+            <tr className="bg-[#f8fafd]">
+              {/* the download buttons sit over the first columns; one cell fewer when the Scholar ID column is not shown */}
+              <td colSpan={3} className="hidden px-2.5 pt-2 align-middle @min-[940px]:table-cell">{downloadBar}</td>
+              <td colSpan={2} className="px-2.5 pt-2 align-middle @min-[940px]:hidden">{downloadBar}</td>
+              <th scope="colgroup" colSpan={3} className="px-2.5 pt-2.5 pb-0 align-bottom text-center text-[11.5px] font-semibold uppercase tracking-wide text-slate-500">
                 <span className="block whitespace-nowrap border-b border-slate-300 pb-1">SDP credits · 3 needed each</span>
               </th>
-              {!legacy && <SortableTh label="SDP result" sortKey="result" sortState={sortState} onSort={toggleSort} className={CHK_TH} rowSpan={2} />}
-              <th scope="col" rowSpan={2} className={`${CHK_TH} text-center`}>History</th>
+              <td colSpan={legacy ? 1 : 2} />
             </tr>
             <tr className="bg-[#f8fafd]">
+              <SortableTh label="Scholar ID" sortKey="scholarIdNumber" sortState={sortState} onSort={toggleSort} className={`${CHK_TH} hidden @min-[940px]:table-cell`} />
+              <SortableTh label="Scholar name" sortKey="name" sortState={sortState} onSort={toggleSort} className={CHK_TH} />
+              <SortableTh label="Year" sortKey="year" sortState={sortState} onSort={toggleSort} className={CHK_TH} />
               <SortableTh label={<span title="Institutional Volunteerism">Institutional</span>} sortKey="communityService" sortState={sortState} onSort={toggleSort} className={`${CHK_TH} text-center`} />
               <SortableTh label={<span title="Community Volunteerism">Community</span>} sortKey="communityVolunteerism" sortState={sortState} onSort={toggleSort} className={`${CHK_TH} text-center`} />
               <SortableTh label={<span title="Formation Program">Formation</span>} sortKey="formationProgram" sortState={sortState} onSort={toggleSort} className={`${CHK_TH} text-center`} />
+              {!legacy && <SortableTh label="SDP result" sortKey="result" sortState={sortState} onSort={toggleSort} className={CHK_TH} />}
+              <th scope="col" className={`${CHK_TH} text-center`}>History</th>
             </tr>
           </thead>
           <tbody>
@@ -1757,6 +1772,7 @@ function ChecklistSection() {
         </table>
       </div>
 
+      <div className="mb-3 @min-[800px]:hidden">{downloadBar}</div>
       {/* a narrow screen: one card per scholar (name, ID and year on top; the three credits; the result and the history button) */}
       <ul className="@min-[800px]:hidden space-y-2.5" aria-busy={loading}>
         {loading && Array.from({ length: 3 }, (_, i) => <li key={i} aria-hidden="true" className="h-32 animate-pulse rounded-xl border border-[#e6ecf5] bg-white" />)}
@@ -1835,7 +1851,8 @@ export function SDPMonitoringTab() {
         <p>Track SDP activities and credit scholars' attendance and compliance.</p>
         <div className="mt-2 border-t border-border pt-2">{SDP_VIEW_ABOUT[section]}</div>
       </>}>
-      <div className="mt-4">
+      {/* the checklist brings its own space, inside the frozen top */}
+      <div className={section === "checklist" ? "" : "mt-4"}>
       {section === "activities" && <ActivitiesSection />}
       {section === "checklist" && <ChecklistSection />}
       {section === "required" && <RequiredCreditsSection />}
