@@ -1286,7 +1286,7 @@ const isCompliedFilter = (f: ComplianceFilter) => f === "complied" || f === "com
 /** The year levels a scholar can be in (as saved on the scholar's record) for the Year level choice. */
 const CHECKLIST_YEAR_LEVELS = ["1st Year", "2nd Year", "3rd Year", "4th Year", "5th Year"] as const;
 /** "3rd Year" -> 3 (for sorting; no year level goes last). */
-const yearNumber = (y: string): number => { const m = /d+/.exec(y); return m ? Number(m[0]) : 99; };
+const yearNumber = (y: string): number => { const m = /\d+/.exec(y); return m ? Number(m[0]) : 99; };
 
 /** Complied / Not complied for the chosen semester. Words and an icon, never colour alone; Summer has no requirement. */
 function ComplianceBadge({ row }: { row: ScholarSdpCompliance }) {
