@@ -43,7 +43,7 @@ test("arranged like the SDP Checklist: Semester beside the view buttons; 'All' a
   assert.ok(top.indexOf('{ key: "all"') < top.indexOf('{ key: "changed"'), "All is first");
   assert.ok(between("<AnnouncementDot", "</AnnouncementDot>").includes('data-testid="required-upcoming-note"'));
   const head = between("<thead", "</thead>");
-  assert.ok(head.includes("@min-[840px]:sticky") && head.includes('top: "var(--tool-frozen-bottom, 0px)"') && head.includes("SDP credits needed") && s.includes("@min-[840px]:overflow-clip"));
+  assert.ok(head.includes("@min-[960px]:sticky") && head.includes('top: "var(--tool-frozen-bottom, 0px)"') && head.includes("SDP credits needed") && s.includes("@min-[960px]:overflow-clip"));
 });
 test("the reason in the list is a dropdown: closed until clicked, then it opens in full under the scholar's row", () => {
   assert.ok(sec.includes('data-testid="required-reason-toggle"') && sec.includes("aria-expanded={openReasons.has(r.scholarIdNumber)}"));

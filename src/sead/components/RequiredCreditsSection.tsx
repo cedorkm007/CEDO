@@ -21,8 +21,13 @@ const CATS = SDP_CATEGORIES.map(c => c.key) as SDPCategory[];
 /** The column names, as on the SDP Checklist (the full name is the tooltip). */
 const SHORT_CATEGORY: Record<SDPCategory, string> = { community_service: "Institutional", community_volunteerism: "Community", formation_program: "Formation" };
 const labelOf = (k: string) => SDP_CATEGORIES.find(c => c.key === k)?.label ?? k;
-const TH = "whitespace-nowrap px-2.5 py-2.5 text-left text-[13px] font-medium text-slate-600";
+const TH = "whitespace-nowrap px-2.5 py-2.5 text-left text-[14px] font-medium text-slate-600";
 const TD = "px-2.5 py-2.5 align-middle";
+// The three credit columns read as one soft panel, like the SDP Checklist. The tint is see-through, so the row's hover colour still shows.
+const CREDIT = "bg-[#0077b6]/[0.045]";
+// A short, pale divider between two of them. Drawn this way (not a table border) so it stays with the frozen header.
+const DIVIDER = "relative before:pointer-events-none before:absolute before:top-2.5 before:bottom-2.5 before:left-0 before:w-px before:rounded-full before:bg-[#cfdcec] before:content-['']";
+const MONO = { fontFamily: "'DM Mono', ui-monospace, monospace" } as const;
 const SELECT = "rounded-lg border border-[#e6ecf5] bg-white px-2.5 py-1.5 text-[13px] font-normal text-[#062444]";
 
 /** A whole number from 0 to 20, as typed; "" = leave that category alone. NaN = not a valid number. */
@@ -35,12 +40,13 @@ function parseCredits(s: string): number | null {
 function Cell({ row, cat }: { row: RequiredCreditsRow; cat: SDPCategory }) {
   const set = row.set[cat], added = row.added[cat];
   return (
-    <div className="text-center">
-      <span className={`text-[14px] tabular-nums ${set !== null ? "font-bold text-[#062444]" : "font-medium text-slate-700"}`}>{row.required[cat]}</span>
+    <div className="flex items-baseline justify-center gap-1.5 whitespace-nowrap text-center">
+      <span className={`text-[11px] tabular-nums ${set !== null ? "font-bold text-[#062444]" : "font-medium text-slate-700"}`}>{row.required[cat]}</span>
       {(set !== null || added > 0) && (
-        <span className="mt-0.5 block text-[11.5px] leading-4 text-slate-600">
-          {set !== null && <span className="block">set to {set}</span>}
-          {added > 0 && <span className="block">+{added} added</span>}
+        <span className="text-[9px] text-slate-600">
+          {set !== null && <span>set to {set}</span>}
+          {set !== null && added > 0 && " · "}
+          {added > 0 && <span>+{added} added</span>}
         </span>
       )}
     </div>
@@ -298,32 +304,34 @@ export function RequiredCreditsSection() {
       {/* The list */}
       <div className="@container">
       {/* relative: keeps the hidden screen-reader labels inside this box, so a phone does not stretch the whole page */}
-      <div className="relative overflow-x-auto rounded-2xl border border-[#e6ecf5] bg-white @min-[840px]:overflow-clip">
-        <table className="w-full min-w-[840px] table-fixed border-collapse text-left text-[13.5px] text-slate-900" aria-busy={loading}>
+      <div className="relative overflow-x-auto rounded-2xl border border-[#e6ecf5] bg-white @min-[960px]:overflow-clip">
+        <table className="w-full min-w-[960px] table-fixed border-collapse text-left text-[11px] text-slate-900" aria-busy={loading}>
           <caption className="sr-only">Scholars and the SDP credits each needs in the chosen semester</caption>
           <colgroup>
             <col style={{ width: 44 }} />
+            <col style={{ width: 96 }} />
             <col />
-            <col style={{ width: 70 }} />
-            <col style={{ width: 112 }} />
-            <col style={{ width: 112 }} />
-            <col style={{ width: 112 }} />
+            <col style={{ width: 76 }} />
+            <col style={{ width: 140 }} />
+            <col style={{ width: 140 }} />
+            <col style={{ width: 140 }} />
             <col style={{ width: 108 }} />
             <col style={{ width: 56 }} />
           </colgroup>
-          <thead className="z-10 bg-[#f8fafd] @min-[840px]:sticky [&>tr:last-child>th]:shadow-[inset_0_-1px_0_#dbe3ee]" style={{ top: "var(--tool-frozen-bottom, 0px)" }}>
+          <thead className="z-10 bg-[#f8fafd] @min-[960px]:sticky [&>tr:last-child>th]:shadow-[inset_0_-1px_0_#dbe3ee]" style={{ top: "var(--tool-frozen-bottom, 0px)" }}>
             <tr className="bg-[#f8fafd]">
-              <td colSpan={3} />
-              <th scope="colgroup" colSpan={3} className="px-2.5 pt-2.5 pb-0 text-center text-[11.5px] font-semibold uppercase tracking-wide text-slate-500">
-                <span className="block whitespace-nowrap border-b border-slate-300 pb-1">SDP credits needed</span>
+              <td colSpan={4} />
+              <th scope="colgroup" colSpan={3} className="h-full p-0 pt-2 align-bottom text-center text-[11.5px] font-semibold uppercase tracking-wide text-slate-500">
+                <span className={`flex h-full min-h-7 items-end justify-center whitespace-nowrap rounded-t-xl px-2.5 pb-0.5 ${CREDIT}`}>SDP credits needed</span>
               </th>
               <td colSpan={2} />
             </tr>
             <tr className="bg-[#f8fafd] align-bottom">
               <th className={TH}><input type="checkbox" checked={allOnPage} onChange={togglePage} aria-label="Tick every scholar on this page" className="h-4 w-4 accent-[#062444]" /></th>
-              <th className={TH}>Scholar</th>
+              <th className={TH}>Scholar ID</th>
+              <th className={TH}>Scholar name</th>
               <th className={TH}>Year</th>
-              {SDP_CATEGORIES.map(c => <th key={c.key} className={`${TH} text-center`} title={c.label}>{SHORT_CATEGORY[c.key]}</th>)}
+              {SDP_CATEGORIES.map((c, i) => <th key={c.key} className={`${TH} ${CREDIT} ${i > 0 ? DIVIDER : ""} text-center`} title={c.label}>{SHORT_CATEGORY[c.key]}</th>)}
               <th className={TH}>Reason</th>
               <th className={TH}><span className="sr-only">History</span></th>
             </tr>
@@ -333,34 +341,35 @@ export function RequiredCreditsSection() {
               <Fragment key={r.scholarIdNumber}>
               <tr className="border-t border-[#e6ecf5]">
                 <td className={TD}><input type="checkbox" checked={selected.has(r.scholarIdNumber)} onChange={() => toggleOne(r.scholarIdNumber)} aria-label={`Tick ${r.name}`} className="h-4 w-4 accent-[#062444]" /></td>
-                <td className={TD}><span className="block font-semibold text-[#062444]">{r.name}</span><span className="block text-[12px] text-slate-600" style={{ fontFamily: "'DM Mono', ui-monospace, monospace" }}>{r.scholarIdNumber}</span></td>
-                <td className={`${TD} whitespace-nowrap`} title={r.yearLevel || undefined}>{shortYear(r.yearLevel)}</td>
-                {CATS.map(c => <td key={c} className={TD}><Cell row={r} cat={c} /></td>)}
+                <td className={TD}><span className="block truncate text-[11px] tabular-nums text-slate-600" style={MONO} title={r.scholarIdNumber}>{r.scholarIdNumber}</span></td>
+                <td className={TD}><span className="block truncate text-[11px] font-medium text-[#062444]" title={r.name}>{r.name}</span></td>
+                <td className={`${TD} whitespace-nowrap text-[11px]`} title={r.yearLevel || undefined}>{shortYear(r.yearLevel)}</td>
+                {CATS.map((c, i) => <td key={c} className={`${TD} ${CREDIT} ${i > 0 ? DIVIDER : ""}`}><Cell row={r} cat={c} /></td>)}
                 <td className={TD}>
                   {r.reason ? (
                     <button type="button" onClick={() => toggleReason(r.scholarIdNumber)} aria-expanded={openReasons.has(r.scholarIdNumber)} aria-label={`${openReasons.has(r.scholarIdNumber) ? "Hide" : "Show"} the reason for ${r.name}`} data-testid="required-reason-toggle"
-                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-[#e6ecf5] bg-white px-2 py-1 text-[12.5px] font-semibold text-[#0077b6] hover:bg-[#e8f3fa]">
+                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-[#e6ecf5] bg-white px-[10px] py-[5px] text-[11px] font-semibold text-[#0077b6] hover:bg-[#e8f3fa]">
                       {openReasons.has(r.scholarIdNumber) ? "Hide" : "View"}
-                      {openReasons.has(r.scholarIdNumber) ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+                      {openReasons.has(r.scholarIdNumber) ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
                     </button>
                   ) : <span className="text-slate-400">—</span>}
                 </td>
                 <td className={TD}>
                   <button type="button" onClick={() => setHistory({ id: r.scholarIdNumber, name: r.name })} title="View the history of changes" aria-label={`View the required credits history of ${r.name}`}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#0077b6] hover:bg-[#e8f3fa]"><History size={17} aria-hidden="true" /></button>
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#0077b6] hover:bg-[#e8f3fa]"><History size={15} aria-hidden="true" /></button>
                 </td>
               </tr>
               {r.reason && openReasons.has(r.scholarIdNumber) && (
                 <tr data-testid="required-reason-row">
-                  <td colSpan={8} className="px-2.5 pb-3 pt-0">
+                  <td colSpan={9} className="px-2.5 pb-3 pt-0">
                     <p className="ml-11 rounded-lg bg-[#f8fafd] px-3 py-2 text-[13px] leading-relaxed text-slate-800"><span className="font-semibold text-[#062444]">Reason:</span> <span className="whitespace-pre-line break-words">{r.reason}</span></p>
                   </td>
                 </tr>
               )}
               </Fragment>
             ))}
-            {!loading && rows.length === 0 && !error && <tr><td colSpan={8} className="px-4 py-8 text-center text-[13.5px] text-slate-500">No scholars match this filter.</td></tr>}
-            {loading && rows.length === 0 && <tr><td colSpan={8} className="px-4 py-8 text-center text-[13.5px] text-slate-500">Loading…</td></tr>}
+            {!loading && rows.length === 0 && !error && <tr><td colSpan={9} className="px-4 py-8 text-center text-[13.5px] text-slate-500">No scholars match this filter.</td></tr>}
+            {loading && rows.length === 0 && <tr><td colSpan={9} className="px-4 py-8 text-center text-[13.5px] text-slate-500">Loading…</td></tr>}
           </tbody>
         </table>
       </div>
