@@ -36,5 +36,5 @@ check("5 the three credit columns read as one soft panel with pale dividers betw
   /const CHK_CREDIT = "bg-\[#0077b6\]\/\[0\.045\]"/.test(tab) && (tab.match(/\$\{CHK_TH\} \$\{CHK_CREDIT\}/g) ?? []).length === 3 && (tab.match(/\$\{CHK_TD\} \$\{CHK_CREDIT\}/g) ?? []).length === 3
   && (tab.match(/\$\{CHK_CREDIT\} \$\{CHK_DIVIDER\}/g) ?? []).length === 4 && !/CHK_LINE|before:bg-slate-300/.test(tab));
 check("6 SDP Monitoring is wide enough for the spaces around the credit columns (its list passes the wide-layout width on a 1536px screen)",
-  /page==="sdpMonitoring" \? "max-w-\[75rem\]" : "max-w-\[68rem\]"/.test(src("src/app/App.tsx")) && /@min-\[1080px\]:w-\[118px\]/.test(tab) && /@min-\[1080px\]:w-\[210px\]/.test(tab) && /@min-\[1080px\]:pl-20/.test(tab));
+  /page==="sdpMonitoring" \|\| page==="scholarRenewal" \? "max-w-\[75rem\]" : "max-w-\[68rem\]"/.test(src("src/app/App.tsx")) && /@min-\[1080px\]:w-\[118px\]/.test(tab) && /@min-\[1080px\]:w-\[210px\]/.test(tab) && /@min-\[1080px\]:pl-20/.test(tab));
 console.log(`\n${passed} passed`);
