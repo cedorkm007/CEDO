@@ -212,7 +212,7 @@ export function ProgressMonitoringSection() {
                 <td className={`${TD} text-[10px] font-medium text-[#062444]`}><span className="block truncate" title={r.scholarName}>{r.scholarName}</span></td>
                 <td className={`${TD} text-[10px] text-slate-800`}><span className="block truncate" title={r.school || undefined}>{r.school || "—"}</span></td>
                 <td className={`${TD} text-[10px] text-slate-800`}><span className="block truncate" title={r.program || undefined}>{r.program || "—"}</span></td>
-                <td className={`${TD} text-[10px] text-slate-800`}><span className="block truncate" title={r.activityName}>{r.activityName}</span><span className="block truncate text-[5px] leading-[7px] text-slate-600">{when(r.submittedAt)}</span></td>
+                <td className={`${TD} text-[10px] text-slate-800`}><span className="block truncate" title={r.activityName}>{r.activityName}</span><span className="block truncate text-[7px] leading-[9px] text-slate-600">{when(r.submittedAt)}</span></td>
                 <td className={TD}><button onClick={() => setViewing(r)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#0077b6]/40 px-[10px] py-[5px] text-[10px] font-semibold text-[#0077b6] hover:bg-[#eef6fc]"><Eye size={11} aria-hidden="true" /> View</button></td>
                 <td className={TD}>
                   {r.status === "pending" ? (
