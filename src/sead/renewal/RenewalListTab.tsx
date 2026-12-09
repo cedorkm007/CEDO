@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLiveReload } from "@/lib/liveUpdates";
 import { Download, RefreshCw, Search } from "lucide-react";
 import { ListPagination } from "@/app/components/PaginatedList";
+import { useSortState } from "@/app/components/SortableTable";
 import { formatDateTime, termLabelOf } from "@/lib/renewal";
 import { canChangeConsultationStaff, canReferForConsultation, CHANGE_STAFF_ACTION, NO_ROLES, type NeededAction, neededActions, REFER_BOOKING_ACTION, type ScholarActionFacts, type ViewerRoles } from "@/lib/renewalActions";
 import { FIRST_SUBTAB, GRADES_FILTER_OPTIONS, LIST_TAB_LABEL, SDP_FILTER_OPTIONS, SUBTABS, type RenewalListTab, type RenewalSubTab } from "@/lib/renewalTabs";
@@ -74,6 +75,10 @@ export function RenewalListTab({ tab, schoolYear, term, refreshKey, viewer = NO_
   const [enrollError, setEnrollError] = useState("");
   const [enrollSaving, setEnrollSaving] = useState<Set<string>>(new Set());
   const [exporting, setExporting] = useState(false);
+  // sorting by a column heading (the whole list, by the database); `sortMissing` = the database update for it has not been run yet
+  const { sortState, toggleSort, setSortState } = useSortState();
+  const [sortMissing, setSortMissing] = useState(false);
+  const onSort = (key: string) => { toggleSort(key); setPage(1); };
   const autoTried = useRef("");
   const picked = useRef(false);        // the person chose a sub-tab: the list stops moving to a sub-tab by itself
   const hasActions = tab !== "renewed";
@@ -91,8 +96,8 @@ export function RenewalListTab({ tab, schoolYear, term, refreshKey, viewer = NO_
     if (r.ok) { setOptions(r.options); setMissing(false); } else if (r.missing) setMissing(true); else setError(r.error);
   }, [schoolYear, term]);
   const loadList = useCallback(async () => {
-    const [l, c] = await Promise.all([fetchRenewalList(schoolYear, term, tab, sub, filters, page), fetchRenewalListCounts(schoolYear, term, tab, filters)]);
-    if (!l.ok) { if (l.missing) setMissing(true); else setError(l.error); return; }
+    const [l, c] = await Promise.all([fetchRenewalList(schoolYear, term, tab, sub, filters, page, sortState.key && !sortMissing ? { column: sortState.key, direction: sortState.direction } : undefined), fetchRenewalListCounts(schoolYear, term, tab, filters)]);
+    if (!l.ok) { if (l.sortMissing) { setSortMissing(true); setSortState({ key: null, direction: "asc" }); return; } if (l.missing) setMissing(true); else setError(l.error); return; }
     setRows(l.rows); setTotal(l.total); setError("");
     if (c.ok) setCounts(c.counts);
     if (tab === "renewed") {
@@ -103,7 +108,7 @@ export function RenewalListTab({ tab, schoolYear, term, refreshKey, viewer = NO_
       const a = await fetchScholarActions(schoolYear, term, l.rows.map(x => x.scholarIdNumber));
       if (a.ok) { setFacts(a.facts); setActionsMissing(false); } else if (a.missing) { setActionsMissing(true); setFacts({}); } else setFacts({});
     }
-  }, [schoolYear, term, tab, sub, filters, page, hasActions]);
+  }, [schoolYear, term, tab, sub, filters, page, hasActions, sortState.key, sortState.direction, sortMissing]);
 
   useEffect(() => { setOptions(null); void loadOptions(); }, [loadOptions, refreshKey]);
   // a list opens on its first sub-tab that has scholars (the first one, "Complete", is empty while the grades are not in yet)
@@ -210,6 +215,7 @@ export function RenewalListTab({ tab, schoolYear, term, refreshKey, viewer = NO_
       {actionError && <p role="alert" className="mb-3 text-[13px] text-red-700">{actionError}</p>}
       {tab === "renewed" && enrollError && <p role="alert" className="mb-3 text-[13px] text-red-700">{enrollError}</p>}
       {tab === "renewed" && enrollMissing && <p role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-950">The Enrollment confirmation column needs the latest database update (supabase_migration_renewal_enrollment_confirmation.sql). Until it is run, the column stays empty.</p>}
+      {sortMissing && <p role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-950">Sorting by a column heading needs the latest database update (supabase_migration_renewal_list_sort.sql). Until it is run, the list stays in name order.</p>}
       {hasActions && actionsMissing && <p role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-950">The Actions column needs the latest database update (supabase_migration_renewal_actions_needed.sql). Until it is run it stays empty.</p>}
 
       {/* filters: tick several in each; all kinds apply together */}
@@ -250,6 +256,7 @@ export function RenewalListTab({ tab, schoolYear, term, refreshKey, viewer = NO_
       <RenewalListTable
         tab={tab} rows={rows} facts={facts} ready={ready} hasActions={hasActions} viewer={viewer} busy={referBusy}
         hideSchool={filters.schoolIds.length === 1} emptyText={emptyText} enrollment={enrollment}
+        sortState={sortState} onSort={onSort}
         onOpenRecord={onOpenRecord} onViewSdp={x => setViewing(x)} onAct={(a, row, f) => void act(a, row as RenewalListRow, f)} actionsFor={actionsOf as never}
       />
       {rows && rows.length > 0 && (

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronRight, ListChecks, Lock, MoreVertical } from "lucide-react";
 import { STAGE_INFO } from "@/lib/renewal";
+import { SortableTh, type SortState } from "@/app/components/SortableTable";
 import { canDoAction, waitingForText, type NeededAction, type ScholarActionFacts, type ViewerRoles } from "@/lib/renewalActions";
 import { statusColumnText, type RenewalListTab } from "@/lib/renewalTabs";
 import { actionSlots, gradesView, sdpView, shortYear, SLOT_LABEL, splitName, statusTone, type ChipTone } from "@/lib/renewalTableView";
@@ -187,6 +188,8 @@ function CardActions(p: ActionProps) {
 interface TableProps {
   tab: RenewalListTab; rows: RenewalListRow[] | null; facts: Record<string, ScholarActionFacts> | null; ready: boolean; hasActions: boolean; viewer: ViewerRoles; busy: string | null;
   hideSchool: boolean; emptyText: string;
+  /** The column headings sort the whole list (the database does it): the same arrows as the Scholar Management tool. */
+  sortState: SortState; onSort: (key: string) => void;
   onOpenRecord: (recordId: string) => void; onViewSdp: (r: RenewalListRow) => void;
   onAct: ActionProps["onAct"]; actionsFor: ActionProps["actionsFor"];
   /** Renewed list only: the "Enrollment confirmation" tick box of each scholar (null = the column is not shown). */
@@ -232,7 +235,7 @@ function NameCell({ r, onOpenRecord }: { r: RenewalListRow; onOpenRecord: (id: s
 }
 
 // The headings stay frozen under the page's frozen top (the page scrolls; the table has no scroll box of its own). 14px, like the other tools.
-const TH = "sticky z-20 whitespace-nowrap bg-white px-2.5 py-2.5 text-left text-[14px] font-medium text-slate-600 border-b border-[#e6ecf5]";
+const TH = "sticky z-20 whitespace-nowrap bg-white px-2.5 py-2.5 text-left text-[14px] font-medium text-slate-600 border-b border-[#e6ecf5] [&>button]:text-[14px]";
 /** The width the columns need at full size (px); a narrower room shrinks the table's text and spacing in proportion. */
 const NATURAL_WIDTH = 940;
 /** The Enrollment confirmation column (Renewed list). It is NOT added to NATURAL_WIDTH: the Name column (the only one that stretches) gives up the room, so the table still fits the usual 990 px page without being shrunk. */
@@ -290,12 +293,12 @@ export function RenewalListTable(t: TableProps) {
             </colgroup>
             <thead>
               <tr>
-                <th scope="col" style={thTop} className={`${TH} left-0 z-30`}>Scholar ID</th>
-                <th scope="col" style={thTop} className={`${TH} left-[98px] z-30`}>Name</th>
-                <th scope="col" style={thTop} className={TH}>Year</th>
-                {!t.hideSchool && <th scope="col" style={thTop} className={`${TH} hidden @min-[1350px]:table-cell`}>School</th>}
-                <th scope="col" style={thTop} className={`${TH} hidden @min-[1060px]:table-cell`}>Program</th>
-                <th scope="col" style={thTop} className={TH}>Status</th>
+                <SortableTh label="Scholar ID" sortKey="scholarIdNumber" sortState={t.sortState} onSort={t.onSort} style={thTop} className={`${TH} left-0 z-30`} />
+                <SortableTh label="Name" sortKey="name" sortState={t.sortState} onSort={t.onSort} style={thTop} className={`${TH} left-[98px] z-30`} />
+                <SortableTh label="Year" sortKey="yearLevel" sortState={t.sortState} onSort={t.onSort} style={thTop} className={TH} />
+                {!t.hideSchool && <SortableTh label="School" sortKey="school" sortState={t.sortState} onSort={t.onSort} style={thTop} className={`${TH} hidden @min-[1350px]:table-cell`} />}
+                <SortableTh label="Program" sortKey="program" sortState={t.sortState} onSort={t.onSort} style={thTop} className={`${TH} hidden @min-[1060px]:table-cell`} />
+                <SortableTh label="Status" sortKey="status" sortState={t.sortState} onSort={t.onSort} style={thTop} className={TH} />
                 <th scope="col" style={thTop} className={TH}>SDP</th>
                 <th scope="col" style={thTop} className={TH}>Grades</th>
                 {t.enrollment && <th scope="col" style={thTop} className={`${TH} !whitespace-normal leading-tight`}>Enrollment confirmation</th>}

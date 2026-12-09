@@ -54,7 +54,7 @@ test("the three tabs open the one list component, for the people who act on the 
   assert.ok(page.includes('useState<Tab>(isEvaluator ? "applications"'));
 });
 test("the columns: Scholar ID, Name, Year, School, Program, Status, SDP, Grades and (Applications, Not applied) Actions (the redesigned table; School and Program show from a wide width, and below it in the row's detail)", () => {
-  const heads = [">Scholar ID<", ">Name<", ">Year<", ">School<", ">Program<", ">Status<", ">SDP<", ">Grades<", ">Actions<"].map(h => tbl.indexOf(h));
+  const heads = ["label=\"Scholar ID\"", "label=\"Name\"", "label=\"Year\"", "label=\"School\"", "label=\"Program\"", "label=\"Status\"", ">SDP<", ">Grades<", ">Actions<"].map(h => tbl.indexOf(h));
   assert.ok(heads.every(i => i > 0) && heads.every((x, i) => i === 0 || x > heads[i - 1]));
   assert.ok(tbl.includes("t.hasActions &&") && list.includes('const hasActions = tab !== "renewed"'));
 });
