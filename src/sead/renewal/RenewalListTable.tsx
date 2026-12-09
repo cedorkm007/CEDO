@@ -302,7 +302,7 @@ export function RenewalListTable(t: TableProps) {
                 <th scope="col" style={thTop} className={TH}>SDP</th>
                 <th scope="col" style={thTop} className={TH}>Grades</th>
                 {t.enrollment && <th scope="col" style={thTop} className={`${TH} !whitespace-normal leading-tight`}>Enrollment confirmation</th>}
-                {t.hasActions && <th scope="col" style={thTop} className={`${TH} !text-center`}>Actions</th>}
+                {t.hasActions && <SortableTh label="Actions" sortKey="actions" sortState={t.sortState} onSort={t.onSort} style={thTop} className={`${TH} !text-center`} />}
               </tr>
             </thead>
             <tbody>

@@ -41,7 +41,8 @@ export async function fetchRenewalList(schoolYear: string, term: string, tab: Re
   const args = { p_school_year: schoolYear, p_term: term, p_tab: tab, p_sub: sub, ...filterArgs(f), p_limit: RENEWAL_LIST_PAGE_SIZE, p_offset: (page - 1) * RENEWAL_LIST_PAGE_SIZE };
   // a sort goes to its own function (supabase_migration_renewal_list_sort.sql); with no sort the list is read exactly as before
   const { data, error } = sort ? await supabase.rpc("renewal_tab_list_sorted", { ...args, p_sort: sort.column, p_sort_dir: sort.direction }) : await supabase.rpc("renewal_tab_list", args);
-  if (error) return sort && isMissing(error) ? { ...failed(error), missing: false, sortMissing: true } : failed(error);
+  // the sort function is not there yet, or (Actions) the database does not know that sort name yet: say so, the list itself still works
+  if (error) return sort && (isMissing(error) || /unknown sort/i.test(error.message ?? "")) ? { ...failed(error), missing: false, sortMissing: true } : failed(error);
   const list = (data ?? []) as Row[];
   return {
     ok: true, total: list.length ? num(list[0].total_rows) : 0,
