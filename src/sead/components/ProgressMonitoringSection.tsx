@@ -15,9 +15,9 @@ const TD = "px-2.5 py-2.5 align-middle";
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-US", { timeZone: "Asia/Manila", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "—");
 
 function StatusChip({ row }: { row: ProgressRow }) {
-  if (row.status === "approved") return <span className="inline-flex items-center gap-1 rounded-full border border-green-200 bg-green-50 px-2 py-0.5 text-[12.5px] font-bold text-green-800"><CheckCircle2 size={12} /> Approved</span>;
-  if (row.status === "rejected") return <span className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[12.5px] font-bold text-red-700"><XCircle size={12} /> Rejected</span>;
-  return <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[12.5px] font-bold text-amber-800">Waiting</span>;
+  if (row.status === "approved") return <span className="inline-flex items-center gap-1 rounded-full border border-green-200 bg-green-50 px-2 py-0.5 text-[10px] font-bold text-green-800"><CheckCircle2 size={11} /> Approved</span>;
+  if (row.status === "rejected") return <span className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-700"><XCircle size={11} /> Rejected</span>;
+  return <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">Waiting</span>;
 }
 
 /** The picture, large, with where and when it was taken, and the two buttons. */
@@ -180,7 +180,16 @@ export function ProgressMonitoringSection() {
       {/* A wide list: the column names stay frozen under the tabs. A narrow one scrolls sideways instead. */}
       <div className="@container">
       <div className="relative overflow-x-auto rounded-2xl border border-[#e6ecf5] bg-white @min-[900px]:overflow-clip">
-        <table className="w-full border-collapse text-left text-[13.5px] text-slate-900" aria-busy={loading}>
+        <table className="w-full min-w-[900px] table-fixed border-collapse text-left text-[13.5px] text-slate-900" aria-busy={loading}>
+          <colgroup>
+            <col style={{ width: 92 }} />
+            <col />
+            <col />
+            <col />
+            <col />
+            <col style={{ width: 96 }} />
+            <col style={{ width: 140 }} />
+          </colgroup>
           <thead className="z-10 bg-[#f8fafd] @min-[900px]:sticky [&>tr>th]:shadow-[inset_0_-1px_0_#dbe3ee]" style={{ top: "var(--tool-frozen-bottom, 0px)" }}>
             <tr className="bg-[#f8fafd]">
               <th className={TH}>Scholar ID</th>
@@ -199,17 +208,17 @@ export function ProgressMonitoringSection() {
             )}
             {!loading && rows.map(r => (
               <tr key={r.id} className="border-t border-[#f0f3f8] hover:bg-[#f4f7fb]">
-                <td className={`${TD} whitespace-nowrap text-[13px] tabular-nums text-slate-700`} style={{ fontFamily: "'DM Mono', ui-monospace, monospace" }}>{r.scholarIdNumber}</td>
-                <td className={`${TD} font-medium text-[#062444]`}>{r.scholarName}</td>
-                <td className={`${TD} text-slate-800`}>{r.school || "—"}</td>
-                <td className={`${TD} text-slate-800`}>{r.program || "—"}</td>
-                <td className={`${TD} text-slate-800`}>{r.activityName}<span className="block text-[12.5px] text-slate-600">{when(r.submittedAt)}</span></td>
-                <td className={TD}><button onClick={() => setViewing(r)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#0077b6]/40 px-3 py-1.5 text-[13.5px] font-semibold text-[#0077b6] hover:bg-[#eef6fc]"><Eye size={14} /> View</button></td>
+                <td className={`${TD} whitespace-nowrap text-[10px] tabular-nums text-slate-700`} style={{ fontFamily: "'DM Mono', ui-monospace, monospace" }}>{r.scholarIdNumber}</td>
+                <td className={`${TD} text-[10px] font-medium text-[#062444]`}><span className="block truncate" title={r.scholarName}>{r.scholarName}</span></td>
+                <td className={`${TD} text-[10px] text-slate-800`}><span className="block truncate" title={r.school || undefined}>{r.school || "—"}</span></td>
+                <td className={`${TD} text-[10px] text-slate-800`}><span className="block truncate" title={r.program || undefined}>{r.program || "—"}</span></td>
+                <td className={`${TD} text-[10px] text-slate-800`}><span className="block truncate" title={r.activityName}>{r.activityName}</span><span className="block truncate text-[5px] leading-[7px] text-slate-600">{when(r.submittedAt)}</span></td>
+                <td className={TD}><button onClick={() => setViewing(r)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#0077b6]/40 px-[10px] py-[5px] text-[10px] font-semibold text-[#0077b6] hover:bg-[#eef6fc]"><Eye size={11} aria-hidden="true" /> View</button></td>
                 <td className={TD}>
                   {r.status === "pending" ? (
                     <div className="flex gap-1.5">
-                      <button onClick={() => void approve(r)} disabled={busy} className="rounded-lg bg-green-700 px-3 py-1.5 text-[13.5px] font-bold text-white disabled:opacity-50">Approve</button>
-                      <button onClick={() => setRejecting(r)} disabled={busy} className="rounded-lg border border-red-300 px-3 py-1.5 text-[13.5px] font-bold text-red-700 disabled:opacity-50">Reject</button>
+                      <button onClick={() => void approve(r)} disabled={busy} className="rounded-lg bg-green-700 px-[10px] py-[5px] text-[10px] font-bold text-white disabled:opacity-50">Approve</button>
+                      <button onClick={() => setRejecting(r)} disabled={busy} className="rounded-lg border border-red-300 px-[10px] py-[5px] text-[10px] font-bold text-red-700 disabled:opacity-50">Reject</button>
                     </div>
                   ) : <StatusChip row={r} />}
                 </td>
