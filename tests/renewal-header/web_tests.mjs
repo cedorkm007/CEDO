@@ -29,4 +29,10 @@ test("the lists' heading row stays frozen under the page header, and the table h
 });
 test("the page is wider for Scholar Renewal, like SDP Monitoring", () => assert.ok(/page==="sdpMonitoring" \|\| page==="scholarRenewal" \? "max-w-\[75rem\]"/.test(app)));
 
+test("the sentence under the list tabs is behind a small (i) beside the tabs, not on the page", () => {
+  const tab = src("src/sead/renewal/RenewalListTab.tsx");
+  assert.ok(page.includes("<InfoNote") && page.includes("INTRO[listKind]") && page.includes("About "));
+  assert.ok(tab.includes("export const INTRO") && !tab.includes("{INTRO[tab]}</p>"));
+});
+
 console.log(`\n${passed} passed`);

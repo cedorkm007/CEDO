@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { BarChart3, CalendarClock, CalendarRange, CheckCheck, ClipboardCheck, ClipboardList, FileCheck2, FileText, LayoutDashboard, RotateCw, Scale, ShieldCheck, Tag, UserX } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Info, BarChart3, CalendarClock, CalendarRange, CheckCheck, ClipboardCheck, ClipboardList, FileCheck2, FileText, LayoutDashboard, RotateCw, Scale, ShieldCheck, Tag, UserX } from "lucide-react";
 import { ToolHeaderBesideViews, ToolPage, ToolTabs } from "@/app/components/ToolHeader";
 import { formatDay, termLabelOf, windowState } from "@/lib/renewal";
 import { fetchRenewalWindows, type RenewalWindowRow } from "./renewalApi";
-import { RenewalListTab } from "./renewal/RenewalListTab";
+import { INTRO, RenewalListTab } from "./renewal/RenewalListTab";
+import { LIST_TAB_LABEL, type RenewalListTab as ListKind } from "@/lib/renewalTabs";
 import { RenewalDocumentsTab } from "./renewal/RenewalDocumentsTab";
 import { RenewalSdpReconsiderationTab } from "./renewal/RenewalSdpReconsiderationTab";
 import { RenewalEnteredGradesTab } from "./renewal/RenewalEnteredGradesTab";
@@ -27,6 +28,27 @@ type Tab = "applications" | "renewed" | "notApplied" | "sdpReconsideration" | "e
  * The IT admin (it.admin1) opens it only for the "Certificate" tab (the signatories of the Certificate of Scholarship Renewal).
  */
 type ScholarRenewalPageProps = { canAct?: boolean; isEvaluator?: boolean; isDivisionHead?: boolean; isSeadHead?: boolean; isItAdmin?: boolean; isSdpApprover?: boolean; isGradesApprover?: boolean; isDocumentsApprover?: boolean; isTagger?: boolean };
+
+/** A small (i) that opens a short explanation (a click opens it; a click elsewhere or Escape closes it), the same as the (i) beside a tool's title. */
+function InfoNote({ label, text }: { label: string; text: string }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", away); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  useEffect(() => setOpen(false), [text]);
+  return (
+    <span ref={box} className="relative mb-2 self-end">
+      <button type="button" aria-label={label} aria-expanded={open} title={label} onClick={() => setOpen(o => !o)}
+        className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"><Info size={16} /></button>
+      {open && <div role="note" className="absolute left-0 top-full z-40 mt-1 max-h-[60vh] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg border border-border bg-white p-3 text-[13px] leading-relaxed text-foreground shadow-lg">{text}</div>}
+    </span>
+  );
+}
 
 /** Scholar Renewal, kept up to date while it is open: when a scholar applies, a document is reviewed, a booking is made, the school uploads grades... every tab shows it without refreshing (src/lib/liveUpdates.tsx). */
 export function ScholarRenewalPage(props: ScholarRenewalPageProps) {
@@ -102,6 +124,7 @@ function ScholarRenewalPageInner({ canAct = true, isEvaluator = true, isDivision
   ];
   const visibleGroups = GROUPS.map(g => ({ ...g, tabs: TABS.filter(t => g.tabs.includes(t.key)) })).filter(g => g.tabs.length > 0);
   const group = visibleGroups.find(g => g.tabs.some(t => t.key === tab)) ?? visibleGroups[0];
+  const listKind: ListKind | null = tab === "applications" ? "applications" : tab === "renewed" ? "renewed" : tab === "notApplied" ? "not_applied" : null;
   const openTab = (k: Tab) => { setTab(k); setDetailId(null); };      // choosing a tab also leaves a scholar's detail page
   const aboutText = !seesRenewals ? (isSdpApprover ? "Requests from scholars who lack SDP credits and ask, with their renewal application, to be treated as complied." : isGradesApprover ? "Grades that scholars entered themselves during renewal, waiting for your approval." : isDocumentsApprover ? "The study plans, INC letters and clearances that scholars sent for their renewal, waiting for your approval." : isTagger && !isItAdmin ? "Tag scholars for automatic renewal: a tagged scholar who applies is renewed once their grades and SDP are approved." : "The signatories and the on/off switch of the Certificate of Scholarship Renewal.") : isEvaluator ? "Review renewal applications, accept late ones, track INC subjects, send cases to the Division Head, and confirm every renewal." : isDivisionHead ? "The renewal cases that wait for your decision, and how each term is going." : "How each renewal term is going, and the Excel report.";
 
@@ -123,7 +146,7 @@ function ScholarRenewalPageInner({ canAct = true, isEvaluator = true, isDivision
   return (
     <ToolPage title="Scholar Renewal" icon={<RotateCw size={20} aria-hidden="true" />} about={aboutText} id="renewal"
       views={visibleGroups.length > 1 || termBarNeeded ? visibleGroups.map(g => ({ key: g.key, label: g.label, icon: g.icon })) : undefined} view={group?.key} onView={k => { const g = visibleGroups.find(x => x.key === k); if (g) openTab(g.tabs.some(t => t.key === tab) ? tab : g.tabs[0].key); }} viewsLabel="Scholar Renewal groups"
-      top={group && group.tabs.length > 1 ? <div className="pb-3"><ToolTabs tabs={group.tabs.map(t => ({ key: t.key, label: <span className="inline-flex items-center gap-1.5">{t.icon} {t.label}</span> }))} value={tab} onChange={openTab} label={`${group.label} tabs`} /></div> : undefined}>
+      top={group && group.tabs.length > 1 ? <div className="pb-3"><ToolTabs tabs={group.tabs.map(t => ({ key: t.key, label: <span className="inline-flex items-center gap-1.5">{t.icon} {t.label}</span> }))} value={tab} onChange={openTab} label={`${group.label} tabs`}>{listKind && current && <InfoNote label={`About ${LIST_TAB_LABEL[listKind]}`} text={`${LIST_TAB_LABEL[listKind]} for ${termLabelOf(current.schoolYear, current.term)}. ${INTRO[listKind]}`} />}</ToolTabs></div> : undefined}>
       {termPicker}
       {error && <p role="alert" className="mb-3 text-[14px] text-red-700">Couldn't load the renewal windows: {error}</p>}
 
