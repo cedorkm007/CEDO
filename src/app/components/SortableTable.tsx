@@ -30,7 +30,7 @@ export function useSortState(initial: SortState = { key: null, direction: "asc" 
     setSortState(prev => (prev.key === key ? { key, direction: prev.direction === "asc" ? "desc" : "asc" } : { key, direction: "asc" }));
   }
 
-  return { sortState, toggleSort };
+  return { sortState, toggleSort, setSortState };
 }
 
 export function useSort<T>(
@@ -69,7 +69,7 @@ export function useSort<T>(
  * header" ask, rather than a separate sort control/toolbar.
  */
 export function SortableTh({
-  label, sortKey, sortState, onSort, className, rowSpan,
+  label, sortKey, sortState, onSort, className, rowSpan, style,
 }: {
   label: React.ReactNode;
   sortKey: string;
@@ -78,10 +78,12 @@ export function SortableTh({
   className?: string;
   /** For a two-row header: the cell spans both rows. */
   rowSpan?: number;
+  /** For a heading that sticks under a frozen top (its own `top`). */
+  style?: React.CSSProperties;
 }) {
   const active = sortState.key === sortKey;
   return (
-    <th className={className} rowSpan={rowSpan}>
+    <th className={className} rowSpan={rowSpan} style={style}>
       <button type="button" onClick={() => onSort(sortKey)} className="inline-flex items-center gap-1 hover:text-current">
         <span>{label}</span>
         {active ? (

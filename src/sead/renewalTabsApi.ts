@@ -34,11 +34,14 @@ const filterArgs = (f: RenewalListFilters) => ({
   p_programs: f.programs.length ? f.programs : null, p_statuses: f.statuses.length ? f.statuses : null, p_sdp: f.sdp, p_grades: f.grades,
 });
 
-export async function fetchRenewalList(schoolYear: string, term: string, tab: RenewalListTab, sub: RenewalSubTab, f: RenewalListFilters, page: number): Promise<{ ok: true; rows: RenewalListRow[]; total: number } | Failed> {
-  const { data, error } = await supabase.rpc("renewal_tab_list", {
-    p_school_year: schoolYear, p_term: term, p_tab: tab, p_sub: sub, ...filterArgs(f), p_limit: RENEWAL_LIST_PAGE_SIZE, p_offset: (page - 1) * RENEWAL_LIST_PAGE_SIZE,
-  });
-  if (error) return failed(error);
+/** The column a list can be sorted by (the heading's key) and the direction. With none, the list is in name order, as before. */
+export interface RenewalListSort { column: string; direction: "asc" | "desc" }
+
+export async function fetchRenewalList(schoolYear: string, term: string, tab: RenewalListTab, sub: RenewalSubTab, f: RenewalListFilters, page: number, sort?: RenewalListSort): Promise<{ ok: true; rows: RenewalListRow[]; total: number } | (Failed & { sortMissing?: boolean })> {
+  const args = { p_school_year: schoolYear, p_term: term, p_tab: tab, p_sub: sub, ...filterArgs(f), p_limit: RENEWAL_LIST_PAGE_SIZE, p_offset: (page - 1) * RENEWAL_LIST_PAGE_SIZE };
+  // a sort goes to its own function (supabase_migration_renewal_list_sort.sql); with no sort the list is read exactly as before
+  const { data, error } = sort ? await supabase.rpc("renewal_tab_list_sorted", { ...args, p_sort: sort.column, p_sort_dir: sort.direction }) : await supabase.rpc("renewal_tab_list", args);
+  if (error) return sort && isMissing(error) ? { ...failed(error), missing: false, sortMissing: true } : failed(error);
   const list = (data ?? []) as Row[];
   return {
     ok: true, total: list.length ? num(list[0].total_rows) : 0,
