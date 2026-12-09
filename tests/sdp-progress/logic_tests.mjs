@@ -141,6 +141,12 @@ await test("arranged like the SDP Checklist: the activity beside the view button
   assert.match(staff, /<thead className="[^"]*@min-\[900px\]:sticky[^"]*" style=\{\{ top: "var\(--tool-frozen-bottom, 0px\)" \}\}>/);
   assert.ok(staff.includes("@min-[900px]:overflow-clip") && staff.includes("<ListPagination"));
 });
+await test("the rows of the list are one line: small texts (10px, the activity's date 5px), small buttons, and long texts cut with '…'", () => {
+  assert.ok(staff.includes("table-fixed") && staff.includes("<colgroup>"));
+  assert.equal((staff.match(/block truncate/g) ?? []).length, 5);   // name, school, program, activity, its date
+  assert.ok(staff.includes('text-[5px]') && staff.includes("px-[10px] py-[5px] text-[10px] font-semibold") && staff.includes("px-[10px] py-[5px] text-[10px] font-bold text-white") && staff.includes("px-[10px] py-[5px] text-[10px] font-bold text-red-700"));
+  assert.ok(staff.includes("text-[10px] tabular-nums") && staff.includes("text-[10px] font-medium text-[#062444]") && !staff.includes("text-[12.5px] font-bold text-green-800"));
+});
 const tab = src("src/sead/pages/SDPMonitoringTab.tsx");
 await test("SDP Monitoring has the Progress Monitoring tab, an activity has a Progress Monitoring tab, and QR attendance cannot be enabled where it is attached", () => {
   assert.match(tab, /label: "Progress Monitoring"/); assert.match(tab, /<ProgressMonitoringSection \/>/); assert.match(tab, /setTab\("progress"\)/); assert.match(tab, /<ProgressAttachSection activity=\{activity\} \/>/);
