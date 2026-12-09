@@ -26,7 +26,8 @@ import { ReasonDialog } from "./ReasonDialog";
 import { RenewalReferConsultationModal } from "./RenewalReferConsultationModal";
 import { ConsultationStaffEditor } from "../appointments/ConsultationStaffEditor";
 
-const INTRO: Record<RenewalListTab, string> = {
+/** What each list is (shown behind the small (i) beside the tabs of Scholar Renewal). */
+export const INTRO: Record<RenewalListTab, string> = {
   applications: "The scholars who applied and are not renewed yet, by the grades of the semester the renewal looks at (worst case first: a scholar is in one sub-tab only). Late and returned applications are here too.",
   renewed: "The scholars whose renewal was confirmed, by the status they are renewed with. The status column shows where the scholar came from and where the scholar is now. Tick Enrollment confirmation when the scholar's enrollment is confirmed; Export confirmed enrolled lists the ticked ones renewed in the dates you choose.",
   not_applied: "The scholars who can renew in this term and have not applied, by the grades of the semester the renewal looks at (worst case first). The grades and the SDP are those of the last check (Refresh).",
@@ -194,8 +195,6 @@ export function RenewalListTab({ tab, schoolYear, term, refreshKey, viewer = NO_
 
   return (
     <div>
-      <p className="text-[13px] text-slate-700 mb-3">{LIST_TAB_LABEL[tab]} for {termLabelOf(schoolYear, term)}. {INTRO[tab]}</p>
-
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-slate-800">
         <span>{options?.lastChecked ? <>Grades and SDP of the scholars who have not applied: checked {formatDateTime(options.lastChecked)}</> : "Not checked yet"}{notChecked > 0 && !refreshing ? <> · <strong>{notChecked}</strong> scholar{notChecked === 1 ? "" : "s"} not checked yet</> : null}</span>
         {viewer.evaluator && <button onClick={() => void refresh()} disabled={!!refreshing || !options} className="inline-flex items-center gap-1.5 rounded-lg border border-[#062444]/25 bg-white px-3 py-1.5 font-semibold text-[#062444] hover:bg-[#f7f9fc] disabled:opacity-60">
