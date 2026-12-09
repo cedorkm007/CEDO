@@ -1278,14 +1278,15 @@ function ActivitiesSection() {
 const SDP_CATEGORY_CREDIT_GOAL = 3;
 
 /** Credit above the requirement is not capped or banked — it shows as the real total (6 / 3, 4 / 3). See supabase_migration_sdp_show_total_credits_over_required.sql. */
-function CreditCell({ credits, owed = 0 }: { credits: number; owed?: number }) {
+function CreditCell({ credits, owed = 0, compact = false }: { credits: number; owed?: number; compact?: boolean }) {
   // owed = extra credits this scholar owes for the semester (an approved SDP reconsideration of the semester before): the requirement is 3 + owed
   const goal = SDP_CATEGORY_CREDIT_GOAL + owed;
   const complete = credits >= goal;
+  const size = compact ? "text-[11px]" : "text-[13.5px]";   // compact = the table (the same small sizes as Progress Monitoring)
   // below the goal: quiet gray "0/3"; at or above it: bold green "✓ 3/3" (also "✓ 6/3")
   return complete
-    ? <span className="inline-flex items-center justify-center gap-1 whitespace-nowrap text-[13.5px] font-bold tabular-nums text-green-700"><Check size={14} strokeWidth={3} aria-hidden="true" /><span className="sr-only">Complete: </span>{credits}/{goal}</span>
-    : <span className="whitespace-nowrap text-[13.5px] font-medium tabular-nums text-slate-500">{credits}/{goal}</span>;
+    ? <span className={`inline-flex items-center justify-center gap-1 whitespace-nowrap ${size} font-bold tabular-nums text-green-700`}><Check size={compact ? 12 : 14} strokeWidth={3} aria-hidden="true" /><span className="sr-only">Complete: </span>{credits}/{goal}</span>
+    : <span className={`whitespace-nowrap ${size} font-medium tabular-nums text-slate-500`}>{credits}/{goal}</span>;
 }
 
 type ComplianceFilter = "all" | "complied" | "not_complied" | "reconsidered" | "complied_no_recon";
@@ -1297,28 +1298,30 @@ const CHECKLIST_YEAR_LEVELS = ["1st Year", "2nd Year", "3rd Year", "4th Year", "
 const yearNumber = (y: string): number => { const m = /\d+/.exec(y); return m ? Number(m[0]) : 99; };
 
 /** Complied / Not complied for the chosen semester. Words and an icon, never colour alone; Summer has no requirement. */
-function ComplianceBadge({ row }: { row: ScholarSdpCompliance }) {
-  const base = "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[12.5px] font-bold";
-  if (!row.applicable) return <span className="whitespace-nowrap text-[12.5px] font-semibold text-slate-700">Not required (Summer)</span>;
-  if (row.complied) return <span className={`${base} border-green-300 bg-green-50 text-green-800`}><CheckCircle2 size={13} aria-hidden="true" /> Complied</span>;
-  return <span className={`${base} border-red-300 bg-red-50 text-red-800`}><XCircle size={13} aria-hidden="true" /> Not complied</span>;
+function ComplianceBadge({ row, compact = false }: { row: ScholarSdpCompliance; compact?: boolean }) {
+  const size = compact ? "text-[11px]" : "text-[12.5px]", icon = compact ? 12 : 13;
+  const base = `inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 ${size} font-bold`;
+  if (!row.applicable) return <span className={`whitespace-nowrap ${size} font-semibold text-slate-700`}>Not required (Summer)</span>;
+  if (row.complied) return <span className={`${base} border-green-300 bg-green-50 text-green-800`}><CheckCircle2 size={icon} aria-hidden="true" /> Complied</span>;
+  return <span className={`${base} border-red-300 bg-red-50 text-red-800`}><XCircle size={icon} aria-hidden="true" /> Not complied</span>;
 }
 
 /** The small circle beside the Complied chip of such a row. Pointing at it or tapping it says why. */
-function ReconsideredDot({ hint = RECONSIDERED_HINT, bubble = "left" }: { hint?: string; bubble?: "left" | "right" }) {
+function ReconsideredDot({ hint = RECONSIDERED_HINT, bubble = "left", compact = false }: { hint?: string; bubble?: "left" | "right"; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <span className="relative ml-1.5 inline-flex align-middle">
       <button type="button" data-testid="sdp-reconsidered-dot" aria-label={RECONSIDERED_NOTE} title={`${RECONSIDERED_NOTE}. ${hint}`} aria-expanded={open}
         onClick={() => setOpen(o => !o)} onBlur={() => setOpen(false)} onKeyDown={e => { if (e.key === "Escape") setOpen(false); }}
-        className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-sky-500 bg-sky-50 text-[11px] font-bold leading-none text-sky-800 hover:bg-sky-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0077b6]">R</button>
+        className={`inline-flex items-center justify-center rounded-full border border-sky-500 bg-sky-50 font-bold leading-none ${compact ? "h-[18px] w-[18px] text-[10px]" : "h-5 w-5 text-[11px]"} text-sky-800 hover:bg-sky-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0077b6]`}>R</button>
       {open && <span role="status" className={`absolute top-1/2 z-[5] -translate-y-1/2 whitespace-nowrap rounded-lg border border-sky-200 bg-white px-2 py-1 text-[12px] font-medium text-slate-800 shadow-md ${bubble === "left" ? "right-full mr-1" : "left-full ml-1"}`}>{RECONSIDERED_NOTE}</span>}
     </span>
   );
 }
 
 const CHECKLIST_PAGE_SIZE = 50;
-const CHK_TH = "whitespace-nowrap px-2.5 py-2.5 text-left text-[13px] font-medium text-slate-600";
+// [&>button]: the sort button of a heading has its own text size, so it is set here too (otherwise the sortable headings come out bigger than History)
+const CHK_TH = "whitespace-nowrap px-2.5 py-2.5 text-left text-[14px] font-medium text-slate-600 [&>button]:text-[14px]";
 const CHK_TD = "px-2.5 py-2.5 align-middle";
 // The three credit columns read as one soft panel. The tint is see-through, so the row's hover colour still shows.
 const CHK_CREDIT = "bg-[#0077b6]/[0.045]";
@@ -1329,11 +1332,11 @@ const CHK_AFTER_CREDITS = "@min-[1080px]:pl-20";
 const CHK_MONO = { fontFamily: "'DM Mono', ui-monospace, monospace" } as const;
 
 /** The small icon button of a row that opens the scholar's SDP history window. */
-function HistoryButton({ name, onClick }: { name: string; onClick: () => void }) {
+function HistoryButton({ name, onClick, compact = false }: { name: string; onClick: () => void; compact?: boolean }) {
   return (
     <button type="button" onClick={onClick} title="View SDP history" aria-label={`View SDP history of ${name}`}
-      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#0077b6] hover:bg-[#e8f3fa] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0077b6]">
-      <History size={17} aria-hidden="true" />
+      className={`inline-flex items-center justify-center rounded-lg text-[#0077b6] hover:bg-[#e8f3fa] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0077b6] ${compact ? "h-7 w-7" : "h-8 w-8"}`}>
+      <History size={compact ? 15 : 17} aria-hidden="true" />
     </button>
   );
 }
@@ -1723,7 +1726,7 @@ function ChecklistSection() {
       {/* The room the list has (the container's width, not the screen's): a table from a medium width up (the Scholar ID joins it when there is room for it), one card per scholar below that. */}
       <div className="@container">
       <div className="hidden @min-[800px]:block rounded-2xl border border-[#e6ecf5] bg-white overflow-clip">
-        <table className="w-full table-fixed border-collapse text-left text-[13.5px] text-slate-900" aria-busy={loading}>
+        <table className="w-full table-fixed border-collapse text-left text-[11px] text-slate-900" aria-busy={loading}>
           <caption className="sr-only">Scholars' SDP credits and result for the chosen semester</caption>
           <colgroup>
             <col className="hidden @min-[940px]:table-column" style={{ width: 112 }} />
@@ -1770,29 +1773,29 @@ function ChecklistSection() {
             ) : (
               paged.map(s => (
                 <tr key={s.scholarIdNumber} className="border-t border-[#f0f3f8] hover:bg-[#f4f7fb]">
-                  <td className={`${CHK_TD} hidden @min-[940px]:table-cell whitespace-nowrap text-[13px] tabular-nums text-slate-700`} style={CHK_MONO}>{s.scholarIdNumber}</td>
+                  <td className={`${CHK_TD} hidden @min-[940px]:table-cell whitespace-nowrap text-[11px] tabular-nums text-slate-700`} style={CHK_MONO}>{s.scholarIdNumber}</td>
                   <td className={`${CHK_TD} font-medium text-[#062444]`}>
                     <span className="block truncate" title={s.name}>{s.name}</span>
-                    <span className="@min-[940px]:hidden block truncate text-[12px] font-normal tabular-nums text-slate-500" style={CHK_MONO}>{s.scholarIdNumber}</span>
+                    <span className="@min-[940px]:hidden block truncate text-[10px] font-normal tabular-nums text-slate-500" style={CHK_MONO}>{s.scholarIdNumber}</span>
                     {advanced.has(s.scholarIdNumber) && (
-                      <span className="mt-0.5 block truncate text-[12px] font-semibold text-[#0077b6]" title="This scholar is renewed, so the credits shown are for the next semester: 3 per category were used, credits above that carry on, and lacking credits are added to the requirement.">
+                      <span className="mt-0.5 block truncate text-[10px] font-semibold text-[#0077b6]" title="This scholar is renewed, so the credits shown are for the next semester: 3 per category were used, credits above that carry on, and lacking credits are added to the requirement.">
                         Renewed — showing {termLabel(advanced.get(s.scholarIdNumber)!.semester)} {advanced.get(s.scholarIdNumber)!.schoolYear}
                       </span>
                     )}
                   </td>
-                  <td className={`${CHK_TD} whitespace-nowrap text-slate-800`} title={s.yearLevel || undefined}>{shortYear(s.yearLevel)}</td>
-                  <td className={`${CHK_TD} ${CHK_CREDIT} text-center`}><CreditCell credits={s.communityService} owed={owed.get(s.scholarIdNumber)?.communityService} /></td>
-                  <td className={`${CHK_TD} ${CHK_CREDIT} ${CHK_DIVIDER} text-center`}><CreditCell credits={s.communityVolunteerism} owed={owed.get(s.scholarIdNumber)?.communityVolunteerism} /></td>
-                  <td className={`${CHK_TD} ${CHK_CREDIT} ${CHK_DIVIDER} text-center`}><CreditCell credits={s.formationProgram} owed={owed.get(s.scholarIdNumber)?.formationProgram} /></td>
+                  <td className={`${CHK_TD} whitespace-nowrap text-[11px] text-slate-800`} title={s.yearLevel || undefined}>{shortYear(s.yearLevel)}</td>
+                  <td className={`${CHK_TD} ${CHK_CREDIT} text-center`}><CreditCell compact credits={s.communityService} owed={owed.get(s.scholarIdNumber)?.communityService} /></td>
+                  <td className={`${CHK_TD} ${CHK_CREDIT} ${CHK_DIVIDER} text-center`}><CreditCell compact credits={s.communityVolunteerism} owed={owed.get(s.scholarIdNumber)?.communityVolunteerism} /></td>
+                  <td className={`${CHK_TD} ${CHK_CREDIT} ${CHK_DIVIDER} text-center`}><CreditCell compact credits={s.formationProgram} owed={owed.get(s.scholarIdNumber)?.formationProgram} /></td>
                   {!legacy && (
                     <td className={`${CHK_TD} ${CHK_AFTER_CREDITS} whitespace-nowrap`}>
-                      <ComplianceBadge row={s} />
-                      {compliedByReconsideration(s, reconsidered, owed) ? <ReconsideredDot />
-                        : filter === "reconsidered" && reconsidered.has(s.scholarIdNumber) && <ReconsideredDot hint="This scholar's SDP reconsideration for this semester was approved." />}
+                      <ComplianceBadge row={s} compact />
+                      {compliedByReconsideration(s, reconsidered, owed) ? <ReconsideredDot compact />
+                        : filter === "reconsidered" && reconsidered.has(s.scholarIdNumber) && <ReconsideredDot compact hint="This scholar's SDP reconsideration for this semester was approved." />}
                     </td>
                   )}
                   <td className={`${CHK_TD} text-center`}>
-                    <HistoryButton name={s.name} onClick={() => setViewingScholar({ scholarIdNumber: s.scholarIdNumber, name: s.name })} />
+                    <HistoryButton compact name={s.name} onClick={() => setViewingScholar({ scholarIdNumber: s.scholarIdNumber, name: s.name })} />
                   </td>
                 </tr>
               ))
