@@ -29,7 +29,7 @@ check("2 no note for a scholar who is not Complied, is not in the approved list,
 const tab = src("src/sead/pages/SDPMonitoringTab.tsx"), api = src("src/sead/sdpMonitorApi.ts");
 check("3 the Checklist asks for the approved ones of the page being shown, puts the small circle beside the Complied chip in the table AND on the phone card, explains the rule above the list; the credits, the chip and the result are not changed",
   /fetchSdpReconsidered\(chosen\.schoolYear, chosen\.term, pagedIds\)/.test(tab) && (tab.match(/compliedByReconsideration\(s, reconsidered, owed\) \? <ReconsideredDot/g) ?? []).length === 2 && /aria-label=\{RECONSIDERED_NOTE\}/.test(tab)
-  && /Reconsideration approved/.test(src("src/lib/sdpChecklistNote.ts")) && /SDP reconsideration was approved<\/strong> also counts as complied/.test(tab) && /<ComplianceBadge row=\{s\} \/>/.test(tab) && !/s\.missing/.test(tab));
+  && /Reconsideration approved/.test(src("src/lib/sdpChecklistNote.ts")) && /SDP reconsideration was approved<\/strong> also counts as complied/.test(tab) && /<ComplianceBadge row=\{s\} compact \/>/.test(tab) && !/s\.missing/.test(tab));
 check("4 the call is read-only, sends only the scholars of the page, and without the database update the answer is 'nobody' (no note, nothing breaks)",
   /rpc\("scholars_sdp_reconsidered", \{ p_school_year: schoolYear, p_semester: semester, p_ids: ids \}\)/.test(api) && /if \(error \|\| !Array\.isArray\(data\)\) return out;/.test(api.slice(api.indexOf("fetchSdpReconsidered"))));
 check("5 the three credit columns read as one soft panel with pale dividers between them (headings and rows), and no hard lines",

@@ -17,7 +17,7 @@ function test(name, fn) {
 test("the SDP Result column shows only Complied or Not complied (no list of what is missing)", () => {
   const tab = read("src/sead/pages/SDPMonitoringTab.tsx");
   assert.equal(/s\.missing/.test(tab), false, "the 'missing' text is no longer shown");
-  const cell = /<ComplianceBadge row=\{s\} \/>[^]*?<\/td>/.exec(tab)[0];
+  const cell = /<ComplianceBadge row=\{s\} compact \/>[^]*?<\/td>/.exec(tab)[0];
   assert.equal(/<p/.test(cell), false, "nothing but the badge in the cell");
   assert.match(tab, /Complied<\/span>/); assert.match(tab, /Not complied<\/span>/);
 });
