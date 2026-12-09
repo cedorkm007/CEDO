@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BarChart3, CalendarClock, CalendarRange, CheckCheck, ClipboardCheck, ClipboardList, FileCheck2, FileText, Scale, ShieldCheck, Tag, UserX } from "lucide-react";
+import { BarChart3, CalendarClock, CalendarRange, CheckCheck, ClipboardCheck, ClipboardList, FileCheck2, FileText, LayoutDashboard, RotateCw, Scale, ShieldCheck, Tag, UserX } from "lucide-react";
+import { ToolHeaderBesideViews, ToolPage, ToolTabs } from "@/app/components/ToolHeader";
 import { formatDay, termLabelOf, windowState } from "@/lib/renewal";
 import { fetchRenewalWindows, type RenewalWindowRow } from "./renewalApi";
 import { RenewalListTab } from "./renewal/RenewalListTab";
@@ -93,36 +94,42 @@ function ScholarRenewalPageInner({ canAct = true, isEvaluator = true, isDivision
     : seesRenewals && (isEvaluator || !t.evaluatorOnly) && (t.key !== "divisionHead" || isEvaluator || isDivisionHead));
   const termBarNeeded = tab !== "divisionHead" && tab !== "certificate" && tab !== "sdpReconsideration" && tab !== "enteredGrades" && tab !== "documents" && tab !== "tagging";   // the dashboard and the lists work on the chosen term (the tagging tab has its own term choice)
 
+  // Twelve tabs do not fit on one line, so they come in three groups: pick a group (first row), then its tab (second row). A group none of whose tabs this person may see is left out.
+  const GROUPS: { key: string; label: string; icon: React.ReactNode; tabs: Tab[] }[] = [
+    { key: "lists", label: "Lists", icon: <ClipboardList size={14} aria-hidden="true" />, tabs: ["applications", "renewed", "notApplied"] },
+    { key: "approvals", label: "Approvals", icon: <ShieldCheck size={14} aria-hidden="true" />, tabs: ["enteredGrades", "sdpReconsideration", "documents", "divisionHead"] },
+    { key: "more", label: "Overview & setup", icon: <LayoutDashboard size={14} aria-hidden="true" />, tabs: ["dashboard", "calendar", "windows", "certificate", "tagging"] },
+  ];
+  const visibleGroups = GROUPS.map(g => ({ ...g, tabs: TABS.filter(t => g.tabs.includes(t.key)) })).filter(g => g.tabs.length > 0);
+  const group = visibleGroups.find(g => g.tabs.some(t => t.key === tab)) ?? visibleGroups[0];
+  const openTab = (k: Tab) => { setTab(k); setDetailId(null); };      // choosing a tab also leaves a scholar's detail page
+  const aboutText = !seesRenewals ? (isSdpApprover ? "Requests from scholars who lack SDP credits and ask, with their renewal application, to be treated as complied." : isGradesApprover ? "Grades that scholars entered themselves during renewal, waiting for your approval." : isDocumentsApprover ? "The study plans, INC letters and clearances that scholars sent for their renewal, waiting for your approval." : isTagger && !isItAdmin ? "Tag scholars for automatic renewal: a tagged scholar who applies is renewed once their grades and SDP are approved." : "The signatories and the on/off switch of the Certificate of Scholarship Renewal.") : isEvaluator ? "Review renewal applications, accept late ones, track INC subjects, send cases to the Division Head, and confirm every renewal." : isDivisionHead ? "The renewal cases that wait for your decision, and how each term is going." : "How each renewal term is going, and the Excel report.";
+
+  const termPicker = termBarNeeded ? (
+    <ToolHeaderBesideViews>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+        <label className="font-bold text-[#062444]" htmlFor="renewal-term">Renewal term</label>
+        {windows && windows.length > 0 ? (
+          <select id="renewal-term" value={current?.id ?? ""} onChange={e => setWindowId(e.target.value)} className="rounded-lg border border-[#062444]/25 bg-white px-2.5 py-1.5 text-[13px] outline-none focus:border-[#062444]">
+            {/* one entry per TERM: a term can have several windows (one per group of schools), and the lists below cover the whole term */}
+            {windows.filter((w, i) => windows.findIndex(x => x.schoolYear === w.schoolYear && x.term === w.term) === i).map(w => <option key={w.id} value={w.id}>{termLabelOf(w.schoolYear, w.term)}</option>)}
+          </select>
+        ) : <span className="text-slate-700">No renewal window yet — open one in the Windows tab.</span>}
+        {current && <span className="text-slate-700">{formatDay(current.opensOn)} to {formatDay(current.closesOn)}</span>}
+      </div>
+    </ToolHeaderBesideViews>
+  ) : null;
+
   return (
-    <div>
-      <h1 className="text-xl font-bold text-foreground mb-1">Scholar Renewal</h1>
-      <p className="text-sm text-slate-700 mb-4">{!seesRenewals ? (isSdpApprover ? "Requests from scholars who lack SDP credits and ask, with their renewal application, to be treated as complied." : isGradesApprover ? "Grades that scholars entered themselves during renewal, waiting for your approval." : isDocumentsApprover ? "The study plans, INC letters and clearances that scholars sent for their renewal, waiting for your approval." : isTagger && !isItAdmin ? "Tag scholars for automatic renewal: a tagged scholar who applies is renewed once their grades and SDP are approved." : "The signatories and the on/off switch of the Certificate of Scholarship Renewal.") : isEvaluator ? "Review renewal applications, accept late ones, track INC subjects, send cases to the Division Head, and confirm every renewal." : isDivisionHead ? "The renewal cases that wait for your decision, and how each term is going." : "How each renewal term is going, and the Excel report."}</p>
+    <ToolPage title="Scholar Renewal" icon={<RotateCw size={20} aria-hidden="true" />} about={aboutText} id="renewal"
+      views={visibleGroups.length > 1 || termBarNeeded ? visibleGroups.map(g => ({ key: g.key, label: g.label, icon: g.icon })) : undefined} view={group?.key} onView={k => { const g = visibleGroups.find(x => x.key === k); if (g) openTab(g.tabs.some(t => t.key === tab) ? tab : g.tabs[0].key); }} viewsLabel="Scholar Renewal groups"
+      top={group && group.tabs.length > 1 ? <div className="pb-3"><ToolTabs tabs={group.tabs.map(t => ({ key: t.key, label: <span className="inline-flex items-center gap-1.5">{t.icon} {t.label}</span> }))} value={tab} onChange={openTab} label={`${group.label} tabs`} /></div> : undefined}>
+      {termPicker}
       {error && <p role="alert" className="mb-3 text-[14px] text-red-700">Couldn't load the renewal windows: {error}</p>}
 
       {/* A scholar's detail page opens ON TOP of the tabs: the tabs stay alive (hidden), so "Back to the list" shows the same list at once (same filters, page and scroll) with no new read. */}
       {detailId && <RenewalDetailView recordId={detailId} canAct={canAct && isEvaluator} canReviewDocuments={false} onBack={() => setDetailId(null)} onChanged={bump} />}
       <div hidden={!!detailId}>
-          {termBarNeeded && <div className="flex flex-wrap items-center gap-x-4 gap-y-2 bg-[#f7f9fc] border border-[#e6ecf5] rounded-xl px-4 py-3 mb-4 text-[14px]">
-            <label className="font-bold text-[#062444]" htmlFor="renewal-term">Renewal term</label>
-            {windows && windows.length > 0 ? (
-              <select id="renewal-term" value={current?.id ?? ""} onChange={e => setWindowId(e.target.value)} className="rounded-lg border border-[#062444]/25 px-3 py-2 text-[14px] bg-white outline-none focus:border-[#062444]">
-                {/* one entry per TERM: a term can have several windows (one per group of schools), and the lists below cover the whole term */}
-                {windows.filter((w, i) => windows.findIndex(x => x.schoolYear === w.schoolYear && x.term === w.term) === i).map(w => <option key={w.id} value={w.id}>{termLabelOf(w.schoolYear, w.term)}</option>)}
-              </select>
-            ) : <span className="text-slate-700">No renewal window yet — open one in the Windows tab.</span>}
-            {current && <span className="text-slate-700">{formatDay(current.opensOn)} to {formatDay(current.closesOn)}</span>}
-          </div>}
-
-          <div className="flex w-full gap-1 border-b border-border mb-5 overflow-x-auto">
-            {TABS.map(t => (
-              <button key={t.key} onClick={() => setTab(t.key)} aria-current={tab === t.key ? "page" : undefined}
-                className={`flex-1 min-w-[96px] flex items-center justify-center gap-1.5 px-2 sm:px-4 py-2.5 text-[14px] font-bold border-b-2 transition-colors ${tab === t.key ? "border-primary text-foreground" : "border-transparent text-slate-700 hover:text-foreground"}`}>
-                {t.icon} {t.label}
-              </button>
-            ))}
-          </div>
-
-
           {/* Every tab the staff member opened stays alive while they look at another tab: coming back shows it at once; it reads again only when something changed meanwhile (live updates / refreshKey). */}
           <KeepAlivePane active={shown("certificate")} refreshKey={refreshKey}>{() => <RenewalCertificateTab />}</KeepAlivePane>
           <KeepAlivePane active={shown("tagging")} refreshKey={refreshKey}>{rk => <RenewalTaggingTab canManage={isTagger} refreshKey={rk} onChanged={bump} />}</KeepAlivePane>
@@ -142,6 +149,6 @@ function ScholarRenewalPageInner({ canAct = true, isEvaluator = true, isDivision
             </>
           )}
       </div>
-    </div>
+    </ToolPage>
   );
 }

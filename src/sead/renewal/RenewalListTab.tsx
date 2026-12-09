@@ -194,9 +194,9 @@ export function RenewalListTab({ tab, schoolYear, term, refreshKey, viewer = NO_
 
   return (
     <div>
-      <p className="text-[14px] text-slate-700 mb-3">{LIST_TAB_LABEL[tab]} for {termLabelOf(schoolYear, term)}. {INTRO[tab]}</p>
+      <p className="text-[13px] text-slate-700 mb-3">{LIST_TAB_LABEL[tab]} for {termLabelOf(schoolYear, term)}. {INTRO[tab]}</p>
 
-      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[14px] text-slate-800">
+      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-slate-800">
         <span>{options?.lastChecked ? <>Grades and SDP of the scholars who have not applied: checked {formatDateTime(options.lastChecked)}</> : "Not checked yet"}{notChecked > 0 && !refreshing ? <> · <strong>{notChecked}</strong> scholar{notChecked === 1 ? "" : "s"} not checked yet</> : null}</span>
         {viewer.evaluator && <button onClick={() => void refresh()} disabled={!!refreshing || !options} className="inline-flex items-center gap-1.5 rounded-lg border border-[#062444]/25 bg-white px-3 py-1.5 font-semibold text-[#062444] hover:bg-[#f7f9fc] disabled:opacity-60">
           <RefreshCw size={14} aria-hidden="true" className={refreshing ? "animate-spin" : ""} /> {refreshing ? "Checking…" : "Refresh"}
@@ -207,46 +207,46 @@ export function RenewalListTab({ tab, schoolYear, term, refreshKey, viewer = NO_
         {refreshing && <span role="status" className="text-slate-800">{refreshing.total > 0 ? `Checked ${refreshing.done} of ${refreshing.total} scholars…` : "Starting…"}</span>}
       </div>
       {refreshing && refreshing.total > 0 && <div className="mb-3 h-2 w-full max-w-md overflow-hidden rounded-full bg-[#e6ecf5]" aria-hidden="true"><div className="h-full bg-[#00709f] transition-all" style={{ width: `${Math.round((refreshing.done / refreshing.total) * 100)}%` }} /></div>}
-      {refreshError && <p role="alert" className="mb-3 text-[14px] text-red-700">{refreshError}</p>}
-      {actionError && <p role="alert" className="mb-3 text-[14px] text-red-700">{actionError}</p>}
-      {tab === "renewed" && enrollError && <p role="alert" className="mb-3 text-[14px] text-red-700">{enrollError}</p>}
-      {tab === "renewed" && enrollMissing && <p role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[14px] text-amber-950">The Enrollment confirmation column needs the latest database update (supabase_migration_renewal_enrollment_confirmation.sql). Until it is run, the column stays empty.</p>}
-      {hasActions && actionsMissing && <p role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[14px] text-amber-950">The Actions column needs the latest database update (supabase_migration_renewal_actions_needed.sql). Until it is run it stays empty.</p>}
+      {refreshError && <p role="alert" className="mb-3 text-[13px] text-red-700">{refreshError}</p>}
+      {actionError && <p role="alert" className="mb-3 text-[13px] text-red-700">{actionError}</p>}
+      {tab === "renewed" && enrollError && <p role="alert" className="mb-3 text-[13px] text-red-700">{enrollError}</p>}
+      {tab === "renewed" && enrollMissing && <p role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-950">The Enrollment confirmation column needs the latest database update (supabase_migration_renewal_enrollment_confirmation.sql). Until it is run, the column stays empty.</p>}
+      {hasActions && actionsMissing && <p role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-950">The Actions column needs the latest database update (supabase_migration_renewal_actions_needed.sql). Until it is run it stays empty.</p>}
 
       {/* filters: tick several in each; all kinds apply together */}
       <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
         <div className="relative sm:col-span-2 lg:col-span-4 xl:col-span-1">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-600" aria-hidden="true" />
           <input value={typed} onChange={e => setTyped(e.target.value)} placeholder="Search name or ID" aria-label="Search scholars"
-            className="w-full rounded-lg border border-[#062444]/25 py-2 pl-9 pr-3 text-[14px] outline-none focus:border-[#062444] bg-white" />
+            className="w-full rounded-lg border border-[#062444]/25 py-1.5 pl-9 pr-3 text-[13px] outline-none focus:border-[#062444] bg-white" />
         </div>
         <MultiSelect label="Year level" options={(options?.yearLevels ?? []).map(y => ({ value: y, label: y }))} selected={filters.yearLevels} onChange={yearLevels => change({ yearLevels })} />
         <MultiSelect label="School" options={(options?.schools ?? []).filter(s => s.id).map(s => ({ value: s.id as string, label: s.name }))} selected={filters.schoolIds} onChange={schoolIds => change({ schoolIds })} />
         <MultiSelect label="Program" options={(options?.programs ?? []).map(p => ({ value: p, label: p }))} selected={filters.programs} onChange={programs => change({ programs })} />
         <MultiSelect label="Scholarship status" options={(options?.statuses ?? []).map(s => ({ value: s, label: s }))} selected={filters.statuses} onChange={statuses => change({ statuses })} />
         <select aria-label="SDP" value={filters.sdp ?? ""} onChange={e => change({ sdp: e.target.value || null })}
-          className={`rounded-lg border px-3 py-2 text-[14px] bg-white ${filters.sdp ? "border-[#062444] font-semibold text-[#062444]" : "border-[#062444]/25 text-slate-800"}`}>
+          className={`rounded-lg border px-3 py-1.5 text-[13px] bg-white ${filters.sdp ? "border-[#062444] font-semibold text-[#062444]" : "border-[#062444]/25 text-slate-800"}`}>
           <option value="">SDP: all</option>
           {SDP_FILTER_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
         <select aria-label="Grades" value={filters.grades ?? ""} onChange={e => change({ grades: e.target.value || null })}
-          className={`rounded-lg border px-3 py-2 text-[14px] bg-white ${filters.grades ? "border-[#062444] font-semibold text-[#062444]" : "border-[#062444]/25 text-slate-800"}`}>
+          className={`rounded-lg border px-3 py-1.5 text-[13px] bg-white ${filters.grades ? "border-[#062444] font-semibold text-[#062444]" : "border-[#062444]/25 text-slate-800"}`}>
           <option value="">Grades: all</option>
           {GRADES_FILTER_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       </div>
-      {anyFilter && <p className="mb-3 text-[14px] text-slate-800"><button onClick={clear} className="font-semibold text-[#00709f] hover:underline">Clear all filters</button></p>}
+      {anyFilter && <p className="mb-3 text-[13px] text-slate-800"><button onClick={clear} className="font-semibold text-[#00709f] hover:underline">Clear all filters</button></p>}
 
       {/* the sub-tabs, with the number of scholars on each */}
       <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label={`${LIST_TAB_LABEL[tab]} sub-tabs`}>
         {subtabs.map(s => (
           <button key={s.key} onClick={() => { picked.current = true; setSub(s.key); setPage(1); setRows(null); }} aria-pressed={sub === s.key} title={s.hint}
-            className={`rounded-full border px-3 py-1.5 text-[14px] font-semibold ${sub === s.key ? "border-[#062444] bg-[#062444] text-white" : "border-[#062444]/25 bg-white text-[#062444] hover:bg-[#f7f9fc]"}`}>
+            className={`rounded-full border px-3 py-1 text-[13px] font-semibold ${sub === s.key ? "border-[#062444] bg-[#062444] text-white" : "border-[#062444]/25 bg-white text-[#062444] hover:bg-[#f7f9fc]"}`}>
             {s.label} <span className={`ml-1 font-bold ${sub === s.key ? "text-[#F3BC00]" : "text-[#006aa3]"}`}>{counts ? counts[s.key] ?? 0 : "…"}</span>
           </button>
         ))}
       </div>
-      <p className="mb-3 text-[13.5px] text-slate-700">{subtabs.find(s => s.key === sub)?.hint}</p>
+      <p className="mb-3 text-[13px] text-slate-700">{subtabs.find(s => s.key === sub)?.hint}</p>
 
       <RenewalListTable
         tab={tab} rows={rows} facts={facts} ready={ready} hasActions={hasActions} viewer={viewer} busy={referBusy}

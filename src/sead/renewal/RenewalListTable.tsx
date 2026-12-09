@@ -23,7 +23,7 @@ const CHIP: Record<ChipTone, string> = {
 const DOT: Record<string, string> = { success: "bg-green-600", info: "bg-sky-600", warning: "bg-amber-500", danger: "bg-red-600", neutral: "bg-slate-400" };
 
 function Chip({ tone, children, title }: { tone: ChipTone; children: React.ReactNode; title?: string }) {
-  return <span title={title} className={`inline-flex max-w-full items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[13px] font-semibold leading-5 ${CHIP[tone]}`}>{children}</span>;
+  return <span title={title} className={`inline-flex max-w-full items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[13px] @min-[880px]:text-[11px] font-semibold leading-5 @min-[880px]:leading-4 ${CHIP[tone]}`}>{children}</span>;
 }
 
 /** Where the renewal stands (Applications list), as a small line with a coloured dot and words. */
@@ -31,7 +31,7 @@ function StageLine({ r, tab }: { r: RenewalListRow; tab: RenewalListTab }) {
   if (tab !== "applications" || !r.stage || r.stage === "sdp_on_hold") return null;      // "SDP on hold" is said once, in the SDP column
   const info = (STAGE_INFO as Record<string, { title: string; short: string; tone: string }>)[r.stage];
   const text = `${info ? info.short : r.stage}${r.isLate && r.stage !== "late_pending" ? " · late" : ""}`;
-  return <span title={info ? info.title : text} className="mt-0.5 flex max-w-full items-start gap-1.5 text-[13px] leading-5 text-slate-700"><span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${DOT[info?.tone ?? "neutral"]}`} aria-hidden="true" /><span className="line-clamp-2 break-normal">{text}</span></span>;
+  return <span title={info ? info.title : text} className="mt-0.5 flex max-w-full items-start gap-1.5 text-[13px] leading-5 text-slate-700 @min-[880px]:text-[10px] @min-[880px]:leading-4"><span className={`mt-1.5 @min-[880px]:mt-1 h-2 w-2 shrink-0 rounded-full ${DOT[info?.tone ?? "neutral"]}`} aria-hidden="true" /><span className="line-clamp-2 break-normal">{text}</span></span>;
 }
 
 function StatusCell({ r, tab }: { r: RenewalListRow; tab: RenewalListTab }) {
@@ -41,7 +41,7 @@ function StatusCell({ r, tab }: { r: RenewalListRow; tab: RenewalListTab }) {
   return (
     <div className="min-w-0">
       <Chip tone={statusTone(now)}>{now}</Chip>
-      {arrow.length > 1 && <span className="line-clamp-2 text-[13px] leading-5 text-slate-700" title={text}>was {arrow[0]}</span>}
+      {arrow.length > 1 && <span className="line-clamp-2 text-[13px] leading-5 text-slate-700 @min-[880px]:text-[10px] @min-[880px]:leading-4" title={text}>was {arrow[0]}</span>}
       <StageLine r={r} tab={tab} />
     </div>
   );
@@ -55,10 +55,10 @@ function SdpCell({ r, onView }: { r: RenewalListRow; onView: (r: RenewalListRow)
         <Chip tone={v.chip.tone}>{v.chip.text}</Chip>
         {v.canView && (
           <button type="button" onClick={() => onView(r)} title="View SDP credits" aria-label={`View SDP credits of ${r.name}`}
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#00709f] hover:bg-[#eaf3f9] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#00709f]"><ListChecks size={16} aria-hidden="true" /></button>
+            className="inline-flex h-7 w-7 @min-[880px]:h-6 @min-[880px]:w-6 shrink-0 items-center justify-center rounded-md text-[#00709f] hover:bg-[#eaf3f9] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#00709f]"><ListChecks size={14} aria-hidden="true" /></button>
         )}
       </div>
-      {v.detail && <span className="line-clamp-2 text-[13px] leading-5 text-slate-700" title={v.detail}>{v.detail}</span>}
+      {v.detail && <span className="line-clamp-2 text-[13px] leading-5 text-slate-700 @min-[880px]:text-[10px] @min-[880px]:leading-4" title={v.detail}>{v.detail}</span>}
     </div>
   );
 }
@@ -68,7 +68,7 @@ function GradesCell({ r, enteredStatus }: { r: RenewalListRow; enteredStatus: st
   return (
     <div className="min-w-0">
       <div className="flex flex-wrap items-center gap-1">{v.chips.map(c => <Chip key={c.text} tone={c.tone}>{c.text}</Chip>)}</div>
-      {v.detail && <span className="line-clamp-2 text-[13px] leading-5 text-slate-700" title={v.detail}>{v.detail}</span>}
+      {v.detail && <span className="line-clamp-2 text-[13px] leading-5 text-slate-700 @min-[880px]:text-[10px] @min-[880px]:leading-4" title={v.detail}>{v.detail}</span>}
     </div>
   );
 }
@@ -82,7 +82,7 @@ interface ActionProps {
 /** One action as a button. Pressing it does exactly what the older button did (onAct). Someone who may not press it sees the same button, locked, with who it waits for. */
 function ActionButton({ a, p, solid, label, full }: { a: NeededAction; p: ActionProps; solid: boolean; label: string; full?: boolean }) {
   const f = p.facts as ScholarActionFacts;
-  const size = `inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-[13px] font-semibold w-full`;
+  const size = `inline-flex h-8 @min-[880px]:h-7 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-[13px] @min-[880px]:text-[11px] font-semibold w-full`;
   if (!canDoAction(a, p.viewer)) {
     const why = waitingForText(a);
     return (
@@ -123,7 +123,7 @@ function MoreMenu({ items, p, label }: { items: NeededAction[]; p: ActionProps; 
     <>
       <button ref={btn} type="button" onClick={() => setOpen(o => !o)} aria-haspopup="menu" aria-expanded={open} title={`More actions: ${items.map(a => a.label).join(", ")}`}
         aria-label={`More actions for ${p.r.name}: ${items.map(a => a.label).join(", ")}`}
-        className={`inline-flex h-8 items-center justify-center rounded-lg border border-[#062444]/25 bg-white text-[#062444] hover:bg-[#f0f5fa] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#062444] ${label ? "gap-1 px-2.5 text-[13px] font-semibold" : "w-8"}`}>
+        className={`inline-flex h-8 @min-[880px]:h-7 items-center justify-center rounded-lg border border-[#062444]/25 bg-white text-[#062444] hover:bg-[#f0f5fa] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#062444] ${label ? "gap-1 px-2.5 text-[13px] @min-[880px]:text-[11px] font-semibold" : "w-8 @min-[880px]:w-7"}`}>
         <MoreVertical size={16} aria-hidden="true" />{label}
       </button>
       {open && pos && createPortal(
@@ -145,7 +145,7 @@ const isBookingAction = (a: NeededAction): boolean => a.key === "refer_booking" 
 function ActionSlots(p: ActionProps) {
   if (!p.ready || !p.facts) return <span className="block text-center text-slate-600">—</span>;
   const all = p.actionsFor(p.r, p.facts);
-  if (all.length === 0) return <span className="block text-center text-[13px] text-slate-700">No action needed</span>;
+  if (all.length === 0) return <span className="block text-center text-[13px] @min-[880px]:text-[11px] text-slate-700">No action needed</span>;
   const { sdp, grades, rest } = actionSlots(all);
   // "Refer for Consultation" (nothing booked yet) or "Change consultation staff" (booked) is shown as its own visible button under the two slots (not hidden in the "⋮" menu)
   const refer = rest.find(isBookingAction) ?? null;
@@ -153,9 +153,9 @@ function ActionSlots(p: ActionProps) {
   return (
     <div className="mx-auto w-fit">
       <div className="flex items-center gap-1">
-        <div className="w-[96px]">{sdp && <ActionButton a={sdp} p={p} solid label={SLOT_LABEL.decide_sdp} />}</div>
-        <div className="w-[122px]">{grades && <ActionButton a={grades} p={p} solid={false} label={SLOT_LABEL.approve_grades} />}</div>
-        <div className="w-8"><MoreMenu items={others} p={p} /></div>
+        <div className="w-[88px]">{sdp && <ActionButton a={sdp} p={p} solid label={SLOT_LABEL.decide_sdp} />}</div>
+        <div className="w-[108px]">{grades && <ActionButton a={grades} p={p} solid={false} label={SLOT_LABEL.approve_grades} />}</div>
+        <div className="w-8 @min-[880px]:w-7"><MoreMenu items={others} p={p} /></div>
       </div>
       {refer && <div className="mt-1.5"><ActionButton a={refer} p={p} solid={false} label={refer.label} /></div>}
     </div>
@@ -210,9 +210,9 @@ function EnrollmentBox({ r, col }: { r: RenewalListRow; col: EnrollmentColumn })
   const saving = col.saving.has(r.scholarIdNumber);
   const when = st.confirmedAt ? new Date(st.confirmedAt).toLocaleString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" }) : "";
   return (
-    <label className="inline-flex cursor-pointer items-center gap-2 text-[13px] text-slate-800" title={st.confirmed ? `Confirmed${st.confirmedBy ? ` by ${st.confirmedBy}` : ""}${when ? ` on ${when}` : ""}` : "Not confirmed yet"}>
+    <label className="inline-flex cursor-pointer items-center gap-2 text-[13px] @min-[880px]:text-[11px] text-slate-800" title={st.confirmed ? `Confirmed${st.confirmedBy ? ` by ${st.confirmedBy}` : ""}${when ? ` on ${when}` : ""}` : "Not confirmed yet"}>
       <input type="checkbox" checked={st.confirmed} disabled={saving} onChange={e => col.onToggle(r.scholarIdNumber, e.target.checked)} aria-label={`Enrollment confirmed for ${r.name}`}
-        className="h-5 w-5 shrink-0 cursor-pointer accent-[#062444] disabled:cursor-wait" />
+        className="h-5 w-5 @min-[880px]:h-4 @min-[880px]:w-4 shrink-0 cursor-pointer accent-[#062444] disabled:cursor-wait" />
       <span className={st.confirmed ? "font-semibold text-green-900" : "text-slate-700"}>{saving ? "Saving…" : st.confirmed ? "Confirmed" : "Not yet"}</span>
     </label>
   );
@@ -222,8 +222,8 @@ function NameCell({ r, onOpenRecord }: { r: RenewalListRow; onOpenRecord: (id: s
   const { surname, given } = splitName(r.name);
   const body = (
     <>
-      <span className="block truncate font-bold leading-5">{surname}</span>
-      {given && <span className="block truncate text-[13px] font-normal leading-5 text-slate-700">{given}</span>}
+      <span className="block truncate text-[14px] @min-[880px]:text-[11px] font-bold leading-5 @min-[880px]:leading-4">{surname}</span>
+      {given && <span className="block truncate text-[13px] @min-[880px]:text-[10px] font-normal leading-5 @min-[880px]:leading-4 text-slate-700">{given}</span>}
     </>
   );
   return r.recordId
@@ -231,9 +231,10 @@ function NameCell({ r, onOpenRecord }: { r: RenewalListRow; onOpenRecord: (id: s
     : <div title={r.name} className="min-w-0 text-[#062444]">{body}</div>;
 }
 
-const TH = "sticky top-0 z-20 whitespace-nowrap bg-white px-2.5 py-2.5 text-left text-[13px] font-medium text-slate-600 border-b border-[#e6ecf5]";
+// The headings stay frozen under the page's frozen top (the page scrolls; the table has no scroll box of its own). 14px, like the other tools.
+const TH = "sticky z-20 whitespace-nowrap bg-white px-2.5 py-2.5 text-left text-[14px] font-medium text-slate-600 border-b border-[#e6ecf5]";
 /** The width the columns need at full size (px); a narrower room shrinks the table's text and spacing in proportion. */
-const NATURAL_WIDTH = 980;
+const NATURAL_WIDTH = 940;
 /** The Enrollment confirmation column (Renewed list). It is NOT added to NATURAL_WIDTH: the Name column (the only one that stretches) gives up the room, so the table still fits the usual 990 px page without being shrunk. */
 const ENROLLMENT_WIDTH = 156;
 const MONO = { fontFamily: "'DM Mono', ui-monospace, monospace" } as const;
@@ -260,7 +261,9 @@ export function RenewalListTable(t: TableProps) {
     if (ro && outer.current?.parentElement) ro.observe(outer.current.parentElement);
     return () => { window.removeEventListener("resize", measure); ro?.disconnect(); };
   }, []);
-  const pad = "py-3";
+  const pad = "py-2.5";
+  // a zoomed table scales its own offsets, so the frozen top is divided by the zoom to land where it should
+  const thTop = { top: `calc(var(--tool-frozen-bottom, 0px) / ${scale})` };
   const toggle = (id: string) => setOpen(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const cols = 6 + (t.hideSchool ? 0 : 1) + (t.hasActions ? 1 : 0) + (t.enrollment ? 1 : 0) + 1;
   const ap = (r: RenewalListRow): ActionProps => ({ r, facts: t.facts?.[r.scholarIdNumber] ?? null, ready: t.ready, viewer: t.viewer, busy: t.busy, onAct: t.onAct, actionsFor: t.actionsFor });
@@ -270,57 +273,57 @@ export function RenewalListTable(t: TableProps) {
     <div ref={outer} className="@container" style={wide ? { width: wide } : undefined}>
       {/* the table: from a medium width up (the container's width, not the screen's) */}
       <div className="hidden @min-[880px]:block rounded-xl border border-[#e6ecf5] bg-white">
-        <div className="max-h-[calc(100vh-13rem)] min-h-[12rem] overflow-x-hidden overflow-y-auto rounded-xl">
-          <table className="w-full table-fixed border-separate border-spacing-0 text-left text-[14px] text-slate-900" style={{ zoom: scale, width: `${100 / scale}%` }}>
+        <div className="min-h-[12rem] overflow-clip rounded-xl">
+          <table className="w-full table-fixed border-separate border-spacing-0 text-left text-[11px] text-slate-900" style={{ zoom: scale, width: `${100 / scale}%` }}>
             <caption className="sr-only">Scholars of this list</caption>
             <colgroup>
-              <col style={{ width: 106 }} />
+              <col style={{ width: 98 }} />
               <col />
-              <col style={{ width: 52 }} />
+              <col style={{ width: 58 }} />
               {!t.hideSchool && <col className="hidden @min-[1350px]:table-column" style={{ width: 176 }} />}
-              <col className="hidden @min-[1180px]:table-column" style={{ width: 112 }} />
-              <col style={{ width: 122 }} />
-              <col style={{ width: 146 }} />
-              <col style={{ width: 158 }} />
+              <col className="hidden @min-[1060px]:table-column" style={{ width: 112 }} />
+              <col style={{ width: 150 }} />
+              <col style={{ width: 132 }} />
+              <col style={{ width: 142 }} />
               {t.enrollment && <col style={{ width: ENROLLMENT_WIDTH }} />}
-              {t.hasActions && <col style={{ width: 276 }} />}
+              {t.hasActions && <col style={{ width: 252 }} />}
             </colgroup>
             <thead>
               <tr>
-                <th scope="col" className={`${TH} left-0 z-30`}>Scholar ID</th>
-                <th scope="col" className={`${TH} left-[106px] z-30`}>Name</th>
-                <th scope="col" className={TH}>Year</th>
-                {!t.hideSchool && <th scope="col" className={`${TH} hidden @min-[1350px]:table-cell`}>School</th>}
-                <th scope="col" className={`${TH} hidden @min-[1180px]:table-cell`}>Program</th>
-                <th scope="col" className={TH}>Status</th>
-                <th scope="col" className={TH}>SDP</th>
-                <th scope="col" className={TH}>Grades</th>
-                {t.enrollment && <th scope="col" className={`${TH} !whitespace-normal leading-tight`}>Enrollment confirmation</th>}
-                {t.hasActions && <th scope="col" className={`${TH} !text-center`}>Actions</th>}
+                <th scope="col" style={thTop} className={`${TH} left-0 z-30`}>Scholar ID</th>
+                <th scope="col" style={thTop} className={`${TH} left-[98px] z-30`}>Name</th>
+                <th scope="col" style={thTop} className={TH}>Year</th>
+                {!t.hideSchool && <th scope="col" style={thTop} className={`${TH} hidden @min-[1350px]:table-cell`}>School</th>}
+                <th scope="col" style={thTop} className={`${TH} hidden @min-[1060px]:table-cell`}>Program</th>
+                <th scope="col" style={thTop} className={TH}>Status</th>
+                <th scope="col" style={thTop} className={TH}>SDP</th>
+                <th scope="col" style={thTop} className={TH}>Grades</th>
+                {t.enrollment && <th scope="col" style={thTop} className={`${TH} !whitespace-normal leading-tight`}>Enrollment confirmation</th>}
+                {t.hasActions && <th scope="col" style={thTop} className={`${TH} !text-center`}>Actions</th>}
               </tr>
             </thead>
             <tbody>
               {skeleton && Array.from({ length: 6 }, (_, i) => (
                 <tr key={i} aria-hidden="true">{Array.from({ length: cols }, (_, j) => <td key={j} className={`${pad} px-2.5 border-t border-[#eef3fb]`}><div className="h-4 animate-pulse rounded bg-slate-100" style={{ width: `${50 + ((i * 7 + j * 13) % 40)}%` }} /></td>)}</tr>
               ))}
-              {t.rows && t.rows.length === 0 && <tr><td colSpan={cols} className="px-4 py-10 text-center text-[14px] text-slate-700">{t.emptyText}</td></tr>}
+              {t.rows && t.rows.length === 0 && <tr><td colSpan={cols} className="px-4 py-10 text-center text-[11px] text-slate-700">{t.emptyText}</td></tr>}
               {t.rows?.map(r => {
                 const expanded = open.has(r.scholarIdNumber);
                 const cell = `group-hover:bg-[#f7f9fc] ${pad} px-2.5 align-middle border-t border-[#eef3fb] bg-white`;
                 return (
                   <FragmentRow key={r.scholarIdNumber}>
                     <tr className="group">
-                      <td className={`${cell} sticky left-0 z-10 whitespace-nowrap text-[13px] text-slate-800`} style={MONO}>
+                      <td className={`${cell} sticky left-0 z-10 whitespace-nowrap text-[11px] text-slate-800`} style={MONO}>
                         <span className="inline-flex items-center gap-1">
                           <button type="button" onClick={() => toggle(r.scholarIdNumber)} aria-expanded={expanded} aria-label={`${expanded ? "Hide" : "Show"} school and program of ${r.name}`}
                             className="@min-[1350px]:hidden -ml-1 inline-flex h-5 w-5 items-center justify-center rounded text-slate-600 hover:bg-slate-100">{expanded ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}</button>
                           <span className="tabular-nums">{r.scholarIdNumber}</span>
                         </span>
                       </td>
-                      <td className={`${cell} sticky left-[106px] z-10`}><NameCell r={r} onOpenRecord={t.onOpenRecord} /></td>
+                      <td className={`${cell} sticky left-[98px] z-10`}><NameCell r={r} onOpenRecord={t.onOpenRecord} /></td>
                       <td className={`${cell} whitespace-nowrap text-slate-800`} title={r.yearLevel || undefined}>{shortYear(r.yearLevel)}</td>
                       {!t.hideSchool && <td className={`${cell} hidden @min-[1350px]:table-cell text-slate-800`} title={r.school || undefined}><span className="line-clamp-2 leading-5">{r.school || "—"}</span></td>}
-                      <td className={`${cell} hidden @min-[1180px]:table-cell text-slate-800`} title={r.program || undefined}><span className="block truncate">{r.program || "—"}</span></td>
+                      <td className={`${cell} hidden @min-[1060px]:table-cell text-slate-800`} title={r.program || undefined}><span className="block truncate">{r.program || "—"}</span></td>
                       <td className={cell}><StatusCell r={r} tab={t.tab} /></td>
                       <td className={cell}><SdpCell r={r} onView={t.onViewSdp} /></td>
                       <td className={cell}><GradesCell r={r} enteredStatus={t.facts?.[r.scholarIdNumber]?.gradesStatus ?? null} /></td>
@@ -329,9 +332,9 @@ export function RenewalListTable(t: TableProps) {
                     </tr>
                     {expanded && (
                       <tr className="@min-[1350px]:hidden">
-                        <td colSpan={cols} className="border-t border-[#eef3fb] bg-[#f7f9fc] px-4 py-2.5 text-[14px] text-slate-800">
+                        <td colSpan={cols} className="border-t border-[#eef3fb] bg-[#f7f9fc] px-4 py-2.5 text-[11px] text-slate-800">
                           <span className="mr-5"><span className="text-slate-600">School </span>{r.school || "—"}</span>
-                          <span className="@min-[1180px]:hidden"><span className="text-slate-600">Program </span>{r.program || "—"}</span>
+                          <span className="@min-[1060px]:hidden"><span className="text-slate-600">Program </span>{r.program || "—"}</span>
                         </td>
                       </tr>
                     )}

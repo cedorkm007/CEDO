@@ -89,20 +89,20 @@ await test("one accent colour for links (#00709f); statuses are chips with TEXT,
   assert.ok(table.includes("text-[#00709f]") && /function Chip\(/.test(table));
   assert.equal((table.match(/<Chip\b/g) ?? []).length >= 3, true);
 });
-await test("small text is at least 13px", () => assert.equal(/text-\[(1[0-2]|[0-9])(\.\d+)?px\]/.test(table), false));
+await test("small text is at least 10px (the table uses the small sizes of the other tools: 11px texts, 10px notes, 14px headings; the phone cards keep 13px)", () => { assert.equal(/text-\[([0-9])(\.\d+)?px\]/.test(table), false); assert.ok(table.includes("text-[11px]") && table.includes("text-left text-[14px]")); });
 await test("header: sticky, one line, small medium-weight muted; Scholar ID and Name stay fixed on the left; Actions header centred", () => {
-  assert.ok(/const TH = "sticky top-0[^"]*whitespace-nowrap[^"]*text-\[13px\] font-medium text-slate-600/.test(table));
-  assert.ok(table.includes("sticky left-0") && table.includes("left-[106px]") && table.includes("!text-center"));
+  assert.ok(/const TH = "sticky z-20[^"]*whitespace-nowrap[^"]*text-\[14px\] font-medium text-slate-600/.test(table) && table.includes("--tool-frozen-bottom"));
+  assert.ok(table.includes("sticky left-0") && table.includes("left-[98px]") && table.includes("!text-center"));
 });
 await test("School and Program columns hide when narrow and show in a detail row; a phone gets cards, the primary action full width, 'N more' for the rest", () => {
-  assert.ok(table.includes("hidden @min-[1350px]:table-cell") && table.includes("hidden @min-[1180px]:table-cell") && table.includes("aria-expanded={expanded}"));
+  assert.ok(table.includes("hidden @min-[1350px]:table-cell") && table.includes("hidden @min-[1060px]:table-cell") && table.includes("aria-expanded={expanded}"));
   assert.ok(table.includes("@min-[880px]:hidden") && table.includes("others.length} more"));
 });
 await test("loading shows skeleton rows; an empty list shows the same message as before", () => assert.ok(table.includes("animate-pulse") && table.includes("t.emptyText")));
 await test("the ⋮ menu is keyboard-reachable: a real button, Escape closes it, it has a label that lists the actions", () => assert.ok(table.includes('aria-haspopup="menu"') && table.includes('e.key === "Escape"') && table.includes("More actions for")));
 await test("there is no Comfortable / Compact switch; the table never scrolls sideways: when the room is narrow its text and spacing shrink to fit", () => {
   assert.equal(/density|Comfortable|Compact/i.test(tab + table), false);
-  assert.ok(table.includes("zoom: scale") && table.includes("NATURAL_WIDTH") && table.includes("overflow-x-hidden") && !/overflow-auto|overflow-x-auto|overflow-x-scroll/.test(table));
+  assert.ok(table.includes("zoom: scale") && table.includes("NATURAL_WIDTH") && table.includes("overflow-clip") && !/overflow-auto|overflow-x-auto|overflow-x-scroll/.test(table));
 });
 await test("School is hidden only when exactly one school is filtered", () => assert.ok(tab.includes("hideSchool={filters.schoolIds.length === 1}")));
 await test("the Scholar List tab (which shares ActionCell / SdpCell / GradesCell) is untouched", () => assert.ok(src("src/sead/renewal/RenewalScholarListTab.tsx").includes("View SDP credits</button>")));
