@@ -616,8 +616,11 @@ function DocumentsSection({ data, overview, onChanged }: { data: MyRenewalWindow
     <div>
       <h4 className="text-[14px] font-bold text-[#062444] mb-2">Your documents</h4>
       <ul className="space-y-3">
-        {shownDocs.map(req => {
-          const files = data.documents.filter(d => d.kind === req.kind);
+        {shownDocs.map(shown => {
+          const files = data.documents.filter(d => d.kind === shown.kind);
+          // A RENEWED application is not checked again, so the "satisfied / approved" it saved when it was last checked can be out of date (the staff may have opened the document for
+          // resubmission since). For it the files themselves tell: an approved file locks the document, a returned one does not.
+          const req = record.stage === "renewed" ? { ...shown, satisfied: files.some(d => d.status !== "returned"), approved: files.some(d => d.status === "accepted") } : shown;
           const locked = DOC_NEEDS_APPROVAL.includes(req.kind) && (req.approved || files.some(d => d.status === "accepted"));      // approved = final: no other file can be added
           return (
             <li key={req.kind} className="rounded-lg border border-[#e6ecf5] px-3.5 py-3">
