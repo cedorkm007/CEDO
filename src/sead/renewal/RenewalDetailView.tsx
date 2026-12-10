@@ -5,7 +5,7 @@ import { ArrowLeft, CheckCircle2, Loader2, Paperclip, ShieldCheck, XCircle } fro
 import { RenewalStageBadge } from "@/app/components/RenewalStageBadge";
 import { DIVISION_HEAD_DECISION_LABEL, DOC_LABEL, DOC_NEEDS_APPROVAL, daysLeftText, daysUntil, formatDateTime, formatDay, formatSlot, sdpLackingText, sdpReconsiderationStatusText, termLabelOf, type DivisionHeadDecision, approveEndorsementLabel } from "@/lib/renewal";
 import {
-  confirmRenewal, decideLateApplication, endorseRenewal, fetchRenewalDetail, fetchRenewalSdpAfter, getStaffRenewalDocumentUrl, returnRenewal, revertRenewalApplication, reviewDocument, type DetailDocument, type RenewalDetail,
+  confirmRenewal, decideLateApplication, endorseRenewal, fetchRenewalConsultationSummary, fetchRenewalDetail, fetchRenewalSdpAfter, type RenewalConsultationNote, getStaffRenewalDocumentUrl, returnRenewal, revertRenewalApplication, reviewDocument, type DetailDocument, type RenewalDetail,
 } from "../renewalApi";
 import { ReasonDialog } from "./ReasonDialog";
 import { tagSummaryText } from "@/lib/tempProbation";
@@ -33,6 +33,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export function RenewalDetailView({ recordId, canAct, canReviewDocuments = false, onBack, onChanged }: { recordId: string; canAct: boolean; /** The Renewal Documents Approver: only the approver approves or returns the study plan, INC letter and clearance. */ canReviewDocuments?: boolean; onBack: () => void; onChanged: () => void }) {
   const [detail, setDetail] = useState<RenewalDetail | null>(null);
   const [sdpAfter, setSdpAfter] = useState<Awaited<ReturnType<typeof fetchRenewalSdpAfter>>>(null);
+  const [consults, setConsults] = useState<RenewalConsultationNote[]>([]);      // what the consultation staff recorded after each consultation of this renewal
   const [entered, setEntered] = useState<RecordEnteredGrades | null>(null);      // the approved grades the scholar entered, with their screenshots (only while those are the grades that count)
   const [error, setError] = useState("");
   const [dialog, setDialog] = useState<"confirm" | "confirmReconsidered" | "sendDivisionHead" | "endorse" | "approveEndorsement" | "returnEndorsement" | "return" | "revert" | "accept" | "decline" | null>(null);
@@ -51,6 +52,7 @@ export function RenewalDetailView({ recordId, canAct, canReviewDocuments = false
     setSdpAfter(r.ok && r.detail.record.stage === "renewed" ? await fetchRenewalSdpAfter(recordId) : null);
     if (r.ok) {
       setDetail(r.detail); setError("");
+      void fetchRenewalConsultationSummary(recordId).then(setConsults);
       void fetchStatusOf([r.detail.scholar.scholarIdNumber]).then(m => setAcad(m.get(r.detail.scholar.scholarIdNumber) ?? null));
       setEntered(r.detail.evaluation?.grades?.self_reported ? await fetchRecordEnteredGrades(recordId) : null);
       setDh(["endorsed_division_head", "needs_consultation_division_head", "ready_to_endorse", "reconsidered", "removed", "renewed"].includes(r.detail.record.stage) ? await fetchDivisionHeadStatus(recordId) : null);
@@ -132,6 +134,25 @@ export function RenewalDetailView({ recordId, canAct, canReviewDocuments = false
       </div>
       {!canAct && <p className="text-[13.5px] text-slate-600">You can view this renewal, but only the Scholar Renewal Evaluator can confirm or return it.</p>}
 
+      {(consults.length > 0 || (r.consultationRequired && r.consultationDoneAt)) && (
+        <Section title="Consultation summary">
+          {consults.length === 0 ? <p>The consultation was done on {formatDay(r.consultationDoneAt)}, but no findings were recorded for it.</p> : (
+            <ol className="space-y-3">
+              {consults.map(c => (
+                <li key={c.id} data-testid="consultation-note" className="rounded-lg border border-[#e6ecf5] bg-[#f7f9fc] px-3.5 py-3">
+                  <p className="font-bold text-[#062444]">{formatDay(c.dateVisited)}<span className="font-normal text-slate-600"> · {c.visitType} · consulted by {c.staff || "—"} · status recorded: {c.status}</span></p>
+                  <dl className="mt-1.5 grid gap-x-3 gap-y-1 sm:grid-cols-[11rem_1fr]">
+                    <dt className="font-semibold text-slate-700">Failed subjects / INC</dt><dd className="whitespace-pre-wrap">{c.failedSubjects.trim() || "None written"}</dd>
+                    {c.daysGiven != null && <><dt className="font-semibold text-slate-700">Days given to comply</dt><dd>{c.daysGiven} days</dd></>}
+                    <dt className="font-semibold text-slate-700">Findings</dt><dd className="whitespace-pre-wrap">{c.findings.trim() || "None written"}</dd>
+                    <dt className="font-semibold text-slate-700">Remarks of the staff</dt><dd className="whitespace-pre-wrap">{c.remarks.trim() || "None written"}</dd>
+                  </dl>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Section>
+      )}
       {r.scholarNote && <Section title="Note from the scholar"><p>“{r.scholarNote}”</p><p className="text-[13.5px] text-slate-600 mt-1">{formatDateTime(r.scholarNoteAt)}</p></Section>}
       {r.evaluatorComment && <Section title={r.stage === "returned" ? "Why it was returned" : "Evaluator's note"}><p>{r.evaluatorComment}</p></Section>}
       {r.isLate && <Section title="Late application"><p>Applied {formatDateTime(r.appliedAt)}, after the window closed. {r.lateDecision === "accepted" ? "Accepted" : r.lateDecision === "declined" ? "Declined" : "Waiting for your decision"}{r.lateReason ? `: ${r.lateReason}` : "."}</p></Section>}
