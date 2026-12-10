@@ -17,11 +17,11 @@ test("six headings sort the list with the same arrows as Scholar Management (Sor
   assert.ok(table.includes("style={thTop}") && table.includes("[&>button]:text-[14px]"));
 });
 test("a sort restarts from page 1, goes to the database (its own function) and with no sort the list is read exactly as before", () => {
-  assert.ok(tab.includes("const onSort = (key: string) => { toggleSort(key); setPage(1); };") && tab.includes("sortState.key && !sortMissing"));
+  assert.ok(tab.includes("const onSort = (key: string) => { toggleSort(key); setPage(1); };") && tab.includes("sortState.key && sortMissing !== \"all\""));
   assert.ok(api.includes('supabase.rpc("renewal_tab_list_sorted"') && api.includes('supabase.rpc("renewal_tab_list", args)'));
 });
 test("before the database update is run, a click shows a note and the list stays in name order (no 'tab needs the update' screen)", () => {
-  assert.ok(api.includes("sortMissing: true") && tab.includes("if (l.sortMissing) { setSortMissing(true); setSortState({ key: null") && tab.includes("supabase_migration_renewal_list_sort.sql"));
+  assert.ok(api.includes("sortMissing: true") && tab.includes("if (l.sortMissing) { setSortMissing(") && tab.includes("supabase_migration_renewal_list_sort.sql"));
 });
 test("the SQL adds ONE function, checks the viewer, allows only the six sort names, changes nothing else; the undo drops only that function", () => {
   assert.equal((sql.match(/create or replace function/g) ?? []).length, 1);
@@ -29,6 +29,15 @@ test("the SQL adds ONE function, checks the viewer, allows only the six sort nam
   for (const k of ["scholarIdNumber", "name", "yearLevel", "school", "program", "status"]) assert.ok(sql.includes(`'${k}'`), k);
   const undoSql = undo.replace(/--.*$/gm, "");
   assert.ok(undoSql.trim().startsWith("drop function if exists public.renewal_tab_list_sorted(") && undoSql.split(/drop/i).length === 2);
+});
+
+test("Actions is a sortable heading too: its own SQL adds one helper and replaces only the sort function; before it is run a note says so and the other headings still sort", () => {
+  const sql2 = src("supabase_migration_renewal_list_sort_actions.sql"), undo2 = src("undo_renewal_list_sort_actions.sql");
+  assert.ok(table.includes('<SortableTh label="Actions" sortKey="actions"'));
+  assert.equal((sql2.match(/create or replace function/g) ?? []).length, 2);
+  assert.ok(sql2.includes("_renewal_action_rank") && sql2.includes("'actions'") && !/(delete|truncate|alter table)/i.test(sql2.replace(/--.*$/gm, "")));
+  assert.ok(undo2.includes("drop function if exists public._renewal_action_rank") && !undo2.includes("'actions'"));
+  assert.ok(api.includes("unknown sort") && tab.includes("supabase_migration_renewal_list_sort_actions.sql") && tab.includes('sortMissing === "actions"'));
 });
 
 console.log(`\n${passed} passed`);

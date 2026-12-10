@@ -77,7 +77,7 @@ export function RenewalListTab({ tab, schoolYear, term, refreshKey, viewer = NO_
   const [exporting, setExporting] = useState(false);
   // sorting by a column heading (the whole list, by the database); `sortMissing` = the database update for it has not been run yet
   const { sortState, toggleSort, setSortState } = useSortState();
-  const [sortMissing, setSortMissing] = useState(false);
+  const [sortMissing, setSortMissing] = useState<null | "all" | "actions">(null);
   const onSort = (key: string) => { toggleSort(key); setPage(1); };
   const autoTried = useRef("");
   const picked = useRef(false);        // the person chose a sub-tab: the list stops moving to a sub-tab by itself
@@ -96,8 +96,8 @@ export function RenewalListTab({ tab, schoolYear, term, refreshKey, viewer = NO_
     if (r.ok) { setOptions(r.options); setMissing(false); } else if (r.missing) setMissing(true); else setError(r.error);
   }, [schoolYear, term]);
   const loadList = useCallback(async () => {
-    const [l, c] = await Promise.all([fetchRenewalList(schoolYear, term, tab, sub, filters, page, sortState.key && !sortMissing ? { column: sortState.key, direction: sortState.direction } : undefined), fetchRenewalListCounts(schoolYear, term, tab, filters)]);
-    if (!l.ok) { if (l.sortMissing) { setSortMissing(true); setSortState({ key: null, direction: "asc" }); return; } if (l.missing) setMissing(true); else setError(l.error); return; }
+    const [l, c] = await Promise.all([fetchRenewalList(schoolYear, term, tab, sub, filters, page, sortState.key && sortMissing !== "all" && !(sortMissing === "actions" && sortState.key === "actions") ? { column: sortState.key, direction: sortState.direction } : undefined), fetchRenewalListCounts(schoolYear, term, tab, filters)]);
+    if (!l.ok) { if (l.sortMissing) { setSortMissing(sortState.key === "actions" && sortMissing !== "all" ? "actions" : "all"); setSortState({ key: null, direction: "asc" }); return; } if (l.missing) setMissing(true); else setError(l.error); return; }
     setRows(l.rows); setTotal(l.total); setError("");
     if (c.ok) setCounts(c.counts);
     if (tab === "renewed") {
@@ -215,7 +215,7 @@ export function RenewalListTab({ tab, schoolYear, term, refreshKey, viewer = NO_
       {actionError && <p role="alert" className="mb-3 text-[13px] text-red-700">{actionError}</p>}
       {tab === "renewed" && enrollError && <p role="alert" className="mb-3 text-[13px] text-red-700">{enrollError}</p>}
       {tab === "renewed" && enrollMissing && <p role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-950">The Enrollment confirmation column needs the latest database update (supabase_migration_renewal_enrollment_confirmation.sql). Until it is run, the column stays empty.</p>}
-      {sortMissing && <p role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-950">Sorting by a column heading needs the latest database update (supabase_migration_renewal_list_sort.sql). Until it is run, the list stays in name order.</p>}
+      {sortMissing && <p role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-950">{sortMissing === "actions" ? "Sorting by Actions needs the latest database update (supabase_migration_renewal_list_sort_actions.sql). The other headings still sort." : "Sorting by a column heading needs the latest database update (supabase_migration_renewal_list_sort.sql). Until it is run, the list stays in name order."}</p>}
       {hasActions && actionsMissing && <p role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-950">The Actions column needs the latest database update (supabase_migration_renewal_actions_needed.sql). Until it is run it stays empty.</p>}
 
       {/* filters: tick several in each; all kinds apply together */}
