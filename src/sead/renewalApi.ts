@@ -226,6 +226,15 @@ export async function fetchRenewalSdpAfter(recordId: string): Promise<RenewalSdp
   };
 }
 
+/** One consultation recorded (the Daily Record) for a renewal: what the staff wrote down. */
+export interface RenewalConsultationNote { id: string; dateVisited: string; visitType: string; staff: string; status: string; failedSubjects: string; findings: string; remarks: string; daysGiven: number | null }
+/** The consultations recorded for one renewal, oldest first. Empty before the database update (supabase_migration_renewal_consultation_summary.sql): the page then shows no summary box. */
+export async function fetchRenewalConsultationSummary(recordId: string): Promise<RenewalConsultationNote[]> {
+  const { data, error } = await supabase.rpc("renewal_consultation_summary", { p_record_id: recordId });
+  if (error || !Array.isArray(data)) return [];
+  return (data as Row[]).map(x => ({ id: str(x.id), dateVisited: str(x.date_visited), visitType: str(x.visit_type), staff: str(x.staff), status: str(x.status), failedSubjects: str(x.failed_subjects), findings: str(x.findings), remarks: str(x.remarks), daysGiven: x.days_given == null ? null : Number(x.days_given) }));
+}
+
 export async function fetchRenewalDetail(recordId: string): Promise<{ ok: true; detail: RenewalDetail } | { ok: false; error: string }> {
   const { data, error } = await supabase.rpc("renewal_record_detail", { p_record_id: recordId });
   if (error || !data) return { ok: false, error: error?.message ?? "Couldn't load this renewal." };
