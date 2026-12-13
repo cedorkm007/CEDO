@@ -255,6 +255,8 @@ export function RenewalListTable(t: TableProps) {
       // wide screen: take the free room; a screen narrower than the page column: stop at the screen's edge (never run off it)
       const w = free >= 1300 && free > r.width + 120 ? Math.round(Math.min(1480, free)) : free < r.width ? Math.max(280, Math.floor(free)) : null;
       setWide(w);
+      // the frozen top of the page is as wide as the page column: when the table is wider (a wide screen), the frozen top is stretched to the table's right edge so rows never show beside it
+      document.documentElement.style.setProperty("--tool-wide-extra", `${w && w > r.width ? Math.round(w - r.width) : 0}px`);
       // Never overflow: when the room is narrower than the table needs (NATURAL_WIDTH), everything in the table (text too) shrinks to fit instead of scrolling sideways.
       setScale(Math.min(1, Math.floor(((w ?? r.width) - 2) / NATURAL_WIDTH * 1000) / 1000));
     };
@@ -262,7 +264,7 @@ export function RenewalListTable(t: TableProps) {
     window.addEventListener("resize", measure);
     const ro = typeof ResizeObserver !== "undefined" && outer.current?.parentElement ? new ResizeObserver(measure) : null;
     if (ro && outer.current?.parentElement) ro.observe(outer.current.parentElement);
-    return () => { window.removeEventListener("resize", measure); ro?.disconnect(); };
+    return () => { window.removeEventListener("resize", measure); ro?.disconnect(); document.documentElement.style.removeProperty("--tool-wide-extra"); };
   }, []);
   const pad = "py-2.5";
   // a zoomed table scales its own offsets, so the frozen top is divided by the zoom to land where it should

@@ -79,7 +79,7 @@ export function ToolPage<T extends string>({ title, icon, about, aboutLabel = `A
 
   return (
     <div ref={page} className={`flow-root ${className}`} style={{ "--tool-frozen-bottom": `${Math.floor(stickTop + frozenHeight) - 1}px` } as CSSProperties}>
-      <div ref={frozen} className="z-30 -mx-4 flow-root bg-background px-4 md:sticky" style={{ top: stickTop, marginTop: -gap, paddingTop: 12 + gap }} data-testid={`${id}-frozen-top`}>
+      <div ref={frozen} className="z-30 -mx-4 flow-root bg-background px-4 before:pointer-events-none before:absolute before:inset-y-0 before:left-full before:w-[var(--tool-wide-extra,0px)] before:bg-background before:content-[''] md:sticky" style={{ top: stickTop, marginTop: -gap, paddingTop: 12 + gap }} data-testid={`${id}-frozen-top`}>
         {/* On a narrow screen the main button drops under the title instead of squeezing it. */}
         <div className="mb-3 flex min-h-10 flex-wrap items-center gap-2">
           <div className="relative flex min-w-0 items-center gap-2" ref={infoBox}>
