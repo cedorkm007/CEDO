@@ -15,7 +15,8 @@ test("the frozen top has a background strip to its right, as wide as the variabl
   assert.ok(header.includes("before:pointer-events-none"));
 });
 test("the list table sets the variable to how much wider than the page column it is, and removes it when the list is left", () => {
-  assert.ok(table.includes('setProperty("--tool-wide-extra", `${w && w > r.width ? Math.round(w - r.width) : 0}px`)'));
+  assert.ok(table.includes('page?.style.setProperty("--tool-wide-extra", `${w && r.width > 0 && w > r.width ? Math.round(w - r.width) : 0}px`)'));
+  assert.ok(table.includes('closest<HTMLElement>("[data-tool-page]")') && header.includes("data-tool-page"));
   assert.ok(table.includes('removeProperty("--tool-wide-extra")'));
 });
 console.log(`\n${passed} passed`);
