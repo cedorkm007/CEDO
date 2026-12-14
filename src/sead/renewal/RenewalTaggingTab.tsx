@@ -3,18 +3,19 @@ import { Loader2, Search, Upload } from "lucide-react";
 import { ListPagination } from "@/app/components/PaginatedList";
 import { formatDateTime, stageTitle, termLabelOf } from "@/lib/renewal";
 import { parseScholarIds, tagResultText, type TagResult } from "@/lib/renewalTagging";
-import { fetchTaggedList, fetchTagTerms, tagScholars, TAGGED_PAGE_SIZE, untagScholars, type TaggedRow, type TagTerm } from "../renewalTaggingApi";
+import { directRenew, fetchTaggedList, fetchTagTerms, tagScholars, TAGGED_PAGE_SIZE, untagScholars, type DirectRenewResult, type TaggedRow, type TagTerm } from "../renewalTaggingApi";
 
 /**
  * Scholar Renewal > Scholar tagging. A scholar tagged for a renewal term is renewed AUTOMATICALLY when they apply and their grades and SDP are approved (the scholarship status stays what it is).
  * A tagged scholar with a failed, DRP or INC subject follows the usual process, and Summer renewals are never automatic. Only it.admin1 and the accounts it appoints can tag (canManage); the renewal evaluator reads the list.
+ * The same people can also "Renew now": the typed IDs are renewed at once, without the process, after a check that they confirm.
  */
 export function RenewalTaggingTab({ canManage, refreshKey, onChanged }: { canManage: boolean; refreshKey: number; onChanged?: () => void }) {
   const [terms, setTerms] = useState<TagTerm[] | null>(null);
   const [termKey, setTermKey] = useState("");
   const [typedIds, setTypedIds] = useState("");
   const [autoApprove, setAutoApprove] = useState(false);
-  const [busy, setBusy] = useState<"tag" | "untag" | null>(null);
+  const [busy, setBusy] = useState<"tag" | "untag" | "check" | "renew" | null>(null);
   const [result, setResult] = useState<{ text: string; detail: string[] } | null>(null);
   const [error, setError] = useState("");
   const [missing, setMissing] = useState(false);
@@ -24,6 +25,9 @@ export function RenewalTaggingTab({ canManage, refreshKey, onChanged }: { canMan
   const [typed, setTyped] = useState("");
   const [query, setQuery] = useState("");
   const [confirming, setConfirming] = useState<string | null>(null);
+  // "Renew now": what the check found, for exactly the IDs and the term that were checked
+  const [preview, setPreview] = useState<{ ids: string[]; result: DirectRenewResult } | null>(null);
+  const [remarks, setRemarks] = useState("");
 
   const term = useMemo(() => terms?.find(t => `${t.schoolYear}|${t.term}` === termKey) ?? null, [terms, termKey]);
   const ids = useMemo(() => parseScholarIds(typedIds), [typedIds]);
@@ -68,6 +72,31 @@ export function RenewalTaggingTab({ canManage, refreshKey, onChanged }: { canMan
     }
     setBusy(null);
   }
+  const directError = (r: { missing: boolean; error: string }) => r.missing ? "Renew now needs the latest database update (supabase_migration_renewal_direct_renew.sql)." : r.error;
+  async function checkDirect() {
+    if (!term || ids.length === 0) return;
+    setBusy("check"); setError(""); setResult(null); setPreview(null);
+    const r = await directRenew(term.schoolYear, term.term, ids, "", true);
+    if (!r.ok) setError(directError(r)); else setPreview({ ids, result: r.result });
+    setBusy(null);
+  }
+  async function renewNow() {
+    if (!term || !preview) return;
+    setBusy("renew"); setError("");
+    const r = await directRenew(term.schoolYear, term.term, preview.ids, remarks, false);
+    if (!r.ok) setError(directError(r));
+    else {
+      const res = r.result, n = res.scholars.length;
+      const left = [...res.notFound, ...res.skipped.map(x => x.id)];
+      setResult({ text: `${n} scholar${n === 1 ? "" : "s"} renewed for ${termLabelOf(term.schoolYear, term.term)}.`, detail: [
+        ...(res.already.length ? [`Already renewed: ${res.already.map(x => x.id).join(", ")}`] : []),
+        ...(res.notFound.length ? [`Not found: ${res.notFound.join(", ")}`] : []),
+        ...res.skipped.map(x => `Skipped ${x.id} (${x.name}): ${x.reason}`)] });
+      setTypedIds(left.join("\n")); setPreview(null); setRemarks("");
+      setPage(1); await load(); onChanged?.();
+    }
+    setBusy(null);
+  }
   async function removeOne(id: string) {
     if (!term) return;
     setBusy("untag"); setError(""); setConfirming(null);
@@ -78,7 +107,7 @@ export function RenewalTaggingTab({ canManage, refreshKey, onChanged }: { canMan
   async function readFile(file: File | undefined) {
     if (!file) return;
     if (file.size > 1_000_000) { setError("That file is too big. Use a text or CSV file of Scholar IDs (up to 1 MB)."); return; }
-    try { const text = await file.text(); setTypedIds(t => (t.trim() ? t.trim() + "\n" : "") + text); setError(""); }
+    try { const text = await file.text(); setPreview(null); setTypedIds(t => (t.trim() ? t.trim() + "\n" : "") + text); setError(""); }
     catch { setError("That file could not be read. Paste the Scholar IDs into the box instead."); }
   }
 
@@ -100,7 +129,7 @@ export function RenewalTaggingTab({ canManage, refreshKey, onChanged }: { canMan
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[#e6ecf5] bg-[#f7f9fc] px-4 py-3">
         <label htmlFor="tag-term" className="font-bold text-[#062444]">Renewal term</label>
         {terms && terms.length > 0
-          ? <select id="tag-term" value={termKey} onChange={e => { setTermKey(e.target.value); setPage(1); setResult(null); }} className="rounded-lg border border-[#062444]/25 bg-white px-3 py-2 outline-none focus:border-[#062444]">
+          ? <select id="tag-term" value={termKey} onChange={e => { setTermKey(e.target.value); setPage(1); setResult(null); setPreview(null); }} className="rounded-lg border border-[#062444]/25 bg-white px-3 py-2 outline-none focus:border-[#062444]">
               {terms.map(t => <option key={`${t.schoolYear}|${t.term}`} value={`${t.schoolYear}|${t.term}`}>{termLabelOf(t.schoolYear, t.term)}</option>)}
             </select>
           : <span className="text-slate-700">{terms ? "No renewal term yet: open a renewal window first." : "Loading…"}</span>}
@@ -110,7 +139,7 @@ export function RenewalTaggingTab({ canManage, refreshKey, onChanged }: { canMan
         <div className="rounded-xl border border-[#e6ecf5] bg-white px-4 py-3">
           <label htmlFor="tag-ids" className="font-bold text-[#062444]">Scholar IDs for {termLabelOf(term.schoolYear, term.term)}</label>
           <p className="text-[13px] text-slate-700">One ID or many: type or paste them one per line (a column copied from Excel works), or separated by commas or spaces. You can also choose a text or CSV file.</p>
-          <textarea id="tag-ids" value={typedIds} onChange={e => setTypedIds(e.target.value)} rows={4} placeholder={"2506-00177\n2306-00092"} className="mt-2 w-full rounded-lg border border-[#062444]/25 bg-white px-3 py-2 font-mono text-[13px] outline-none focus:border-[#062444]" />
+          <textarea id="tag-ids" value={typedIds} onChange={e => { setTypedIds(e.target.value); setPreview(null); }} rows={4} placeholder={"2506-00177\n2306-00092"} className="mt-2 w-full rounded-lg border border-[#062444]/25 bg-white px-3 py-2 font-mono text-[13px] outline-none focus:border-[#062444]" />
           <label className="mt-2 flex items-start gap-2 text-slate-900"><input type="checkbox" checked={autoApprove} onChange={e => setAutoApprove(e.target.checked)} className="mt-1 h-4 w-4 shrink-0" />
             <span><strong>Also auto-approve</strong> the grades these scholars enter and their SDP reconsideration request (what already waits for approval is approved now). Tagging a scholar again with the other choice changes it.</span></label>
           <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -126,6 +155,38 @@ export function RenewalTaggingTab({ canManage, refreshKey, onChanged }: { canMan
             </label>
             <span className="text-slate-700">{ids.length > 0 ? `${ids.length} ID${ids.length === 1 ? "" : "s"} ready` : "No IDs yet"}</span>
           </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#e6ecf5] pt-3">
+            <button type="button" onClick={() => void checkDirect()} disabled={!!busy || ids.length === 0} className="rounded-lg border border-green-800 bg-white px-3.5 py-2 font-bold text-green-900 hover:bg-green-50 disabled:opacity-50">
+              {busy === "check" ? "Checking…" : "Renew now, without the process"}
+            </button>
+            <span className="text-[13px] text-slate-700">No application, grades, SDP, consultation or documents. You see who is affected first.</span>
+          </div>
+          {preview && (
+            <div role="group" aria-label="Confirm direct renewal" data-testid="direct-renew-confirm" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-3 text-slate-900">
+              <p className="font-bold">{preview.result.scholars.length === 0 ? "Nobody here can be renewed." : `Renew ${preview.result.scholars.length} scholar${preview.result.scholars.length === 1 ? "" : "s"} for ${termLabelOf(term.schoolYear, term.term)} now?`}</p>
+              {preview.result.scholars.length > 0 && <p className="text-[13px]">Their scholarship status stays the same, and each of them is told the renewal is confirmed. A mistake can be undone by the renewal evaluator with "Revert application".</p>}
+              {preview.result.scholars.length > 0 && (
+                <ul className="mt-2 max-h-60 space-y-1 overflow-y-auto rounded-md border border-amber-200 bg-white px-3 py-2">
+                  {preview.result.scholars.map(x => (
+                    <li key={x.id}><strong>{x.name}</strong> <span className="font-mono text-[13px]">· {x.id}</span> <span className="text-[13px] text-slate-700">· {x.school || "No school"} · {x.status}</span>
+                      {x.application && <span className="block text-[13px] font-semibold text-amber-900">Has an application in progress ({x.application}): it is finished as Renewed.</span>}</li>
+                  ))}
+                </ul>
+              )}
+              {preview.result.already.length > 0 && <p className="mt-2 break-words text-[13px]">Already renewed: {preview.result.already.map(x => x.id).join(", ")}</p>}
+              {preview.result.notFound.length > 0 && <p className="mt-1 break-words text-[13px]">Not found: {preview.result.notFound.join(", ")}</p>}
+              {preview.result.skipped.map(x => <p key={x.id} className="mt-1 break-words text-[13px]">Skipped {x.id} ({x.name}): {x.reason}</p>)}
+              {preview.result.scholars.length > 0 && (
+                <label className="mt-2 block text-[13px] font-semibold">Remarks (optional, kept with the renewal)
+                  <input value={remarks} onChange={e => setRemarks(e.target.value)} maxLength={500} className="mt-1 block w-full rounded-lg border border-[#062444]/25 bg-white px-3 py-2 text-[14px] font-normal outline-none focus:border-[#062444]" /></label>
+              )}
+              <div className="mt-2 flex flex-wrap gap-2">
+                {preview.result.scholars.length > 0 && <button type="button" onClick={() => void renewNow()} disabled={!!busy} className="rounded-lg bg-green-800 px-3.5 py-2 font-bold text-white hover:bg-green-900 disabled:opacity-60">
+                  {busy === "renew" ? "Renewing…" : `Yes, renew ${preview.result.scholars.length} scholar${preview.result.scholars.length === 1 ? "" : "s"}`}</button>}
+                <button type="button" onClick={() => setPreview(null)} disabled={busy === "renew"} className="rounded-lg border border-[#062444]/25 bg-white px-3.5 py-2 font-semibold text-[#062444]">{preview.result.scholars.length > 0 ? "Cancel" : "Close"}</button>
+              </div>
+            </div>
+          )}
           {result && <div role="status" className="mt-3 rounded-lg border border-green-300 bg-green-50 px-3 py-2 text-green-950"><p className="font-semibold">{result.text}</p>{result.detail.map(d => <p key={d} className="break-words text-[13px] text-slate-900">{d}</p>)}</div>}
         </div>
       )}
