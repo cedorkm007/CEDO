@@ -87,3 +87,17 @@ export const groupSay = (id: string, text: string) => rpc<null>("hd_group_say", 
 export const groupHide = (messageId: string, hide: boolean) => rpc<null>("hd_group_hide", { p_message: messageId, p_hide: hide });
 export const groupRemoveMember = (id: string, scholar: string) => rpc<null>("hd_group_remove_member", { p_group: id, p_scholar: scholar });
 export const groupClose = (id: string, closed: boolean) => rpc<null>("hd_group_close", { p_group: id, p_closed: closed });
+
+// ── Visitors: people who are not signed in (supabase_migration_visitor_chat.sql) ──
+export interface VisitorCounts { unread: number; enabled: boolean; public_faqs: number }
+export interface VisitorRow { id: string; name: string; mobile: string; email: string; status: "open" | "resolved"; urgent: boolean; unread: boolean; last_message_at: string; preview: string | null }
+export interface VisitorThread {
+  chat: { id: string; name: string; mobile: string; email: string; status: "open" | "resolved"; urgent: boolean; language: string; created_at: string };
+  messages: { seq: number; sender: "visitor" | "staff" | "system"; staff: string | null; body: string; at: string }[];
+}
+export const visitorCounts = () => rpc<VisitorCounts>("hd_visitor_counts");
+export const visitorList = (state: "open" | "resolved", search: string, limit: number, offset: number) => rpc<{ total: number; rows: VisitorRow[] }>("hd_visitor_list", { p_state: state, p_search: search, p_limit: limit, p_offset: offset });
+export const visitorOpen = (id: string) => rpc<VisitorThread>("hd_visitor_open", { p_id: id });
+export const visitorReply = (id: string, text: string) => rpc("hd_visitor_reply", { p_id: id, p_text: text });
+export const visitorResolve = (id: string, resolve: boolean) => rpc("hd_visitor_resolve", { p_id: id, p_resolve: resolve });
+export const visitorEnable = (on: boolean) => rpc("hd_visitor_set_enabled", { p_on: on });

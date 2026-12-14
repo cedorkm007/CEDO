@@ -5,6 +5,7 @@
 -- calling, but some helpers hand out data when given a Scholar ID. This file takes the "run" permission away from visitors for every function EXCEPT:
 --   (a) the eleven that a visitor page really calls: the three sign-in look-ups, the school password request, the scholar emergency page, the audience page of a live
 --       presentation (join, answer, state), the financial-assistance status page, and the public survey page (read and answer);
+--       plus the six of the visitor chat on the public website (supabase_migration_visitor_chat.sql), added later so that running this file again does not close it;
 --   (b) functions that a table rule or a table definition uses (a rule, a default value, a check, an index: closing them could turn an empty answer into an error
 --       or stop a save);
 --   (c) triggers and extension functions.
@@ -49,7 +50,8 @@ begin
     where not is_trigger and not in_extension and not used_in_rule
       and proname not in ('resolve_staff_login_email', 'resolve_scholar_login_email', 'resolve_school_login_email', 'request_school_password_reset',
                           'get_public_scholar_emergency_info', 'join_presentation_session', 'submit_presentation_response', 'get_presentation_session_state',
-                          'get_financial_assistance_status', 'get_public_survey', 'submit_my_survey_response')
+                          'get_financial_assistance_status', 'get_public_survey', 'submit_my_survey_response',
+                          'visitor_menu', 'visitor_answer', 'visitor_search', 'visitor_start', 'visitor_send', 'visitor_poll')
       and (anon_exec or (proname like '\_%' and auth_exec))
   loop
     if r.anon_exec then

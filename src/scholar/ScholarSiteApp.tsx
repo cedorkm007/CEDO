@@ -7,6 +7,7 @@ import { ScholarLoginPage } from "./pages/ScholarLoginPage";
 import { ScholarPortalPage } from "./pages/ScholarPortalPage";
 import { FinancialAssistanceStatusPage } from "./pages/FinancialAssistanceStatusPage";
 import { ScholarEmergencyInfoPage } from "./pages/ScholarEmergencyInfoPage";
+import { VisitorChat } from "./visitor/VisitorChat";
 import type { PublicPage } from "./types";
 
 type SiteView = PublicPage | "scholar-login" | "new-college" | "new-law-medical" | "portal" | "financial-assistance-status" | "scholar-id";
@@ -125,6 +126,8 @@ export function ScholarSiteApp() {
       {view === "portal" && <ScholarPortalPage onSignOut={() => setView("home")} />}
       {view === "financial-assistance-status" && <FinancialAssistanceStatusPage />}
       {view === "scholar-id" && <ScholarEmergencyInfoPage />}
+      {/* chat for visitors on the public pages (the portal has the scholars' own chat; the emergency ID page stays clear) */}
+      {view !== "portal" && view !== "scholar-id" && <VisitorChat />}
     </div>
   );
 }

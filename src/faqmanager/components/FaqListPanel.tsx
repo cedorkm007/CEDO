@@ -30,12 +30,22 @@ export function FaqListPanel({ topics, onChanged, initialReview = "" }: { topics
   const key = JSON.stringify([filter, page]);
   const list = useLoad(() => api.items(filter, PAGE, page * PAGE), key);
   const counts = useLoad(() => api.overview(), "overview");
+  const shown = useLoad(() => api.publicIds(), "public");      // no data = the visitor chat's database update is not run: the controls stay hidden
+  const isPublic = (id: string) => !!shown.data?.includes(id);
+  async function showToVisitors(on: boolean) {
+    setBusy(true); setError(""); setNotice("");
+    const out = await api.setPublic(picked, on);
+    setBusy(false);
+    if (out.ok === false) { setError(out.error); return; }
+    setNotice(on ? `${out.data} FAQ(s) will now show to visitors (when published).` : `${out.data} FAQ(s) are no longer shown to visitors.`);
+    setPicked([]); void shown.reload();
+  }
   const rows = list.data?.rows ?? [];
   const total = list.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE));
   useEffect(() => { setPicked([]); }, [key]);
 
-  function refresh() { void list.reload(); void counts.reload(); onChanged(); }
+  function refresh() { void list.reload(); void counts.reload(); void shown.reload(); onChanged(); }
   const toggle = (id: string) => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]));
   const allOnPage = rows.length > 0 && rows.every(r => picked.includes(r.id));
 
@@ -101,6 +111,8 @@ export function FaqListPanel({ topics, onChanged, initialReview = "" }: { topics
           <Btn small kind="ghost" disabled={busy} onClick={() => void changeStatus("draft")}>Move to draft</Btn>
           <Btn small kind="ghost" disabled={busy} onClick={() => void changeStatus("archived")}>Archive</Btn>
           <Btn small kind="ghost" disabled={busy} onClick={() => void reviewed()}>Mark as reviewed</Btn>
+          {shown.data && <Btn small kind="ghost" disabled={busy} onClick={() => void showToVisitors(true)}>Show to visitors</Btn>}
+          {shown.data && <Btn small kind="ghost" disabled={busy} onClick={() => void showToVisitors(false)}>Hide from visitors</Btn>}
           <Btn small kind="ghost" onClick={() => setPicked([])}>Clear</Btn>
         </div>
       )}
@@ -125,7 +137,7 @@ export function FaqListPanel({ topics, onChanged, initialReview = "" }: { topics
                   {(r.question_fil || r.question_ceb) && <p className="mt-0.5 text-[11px] text-muted-foreground">{r.question_fil ? "Filipino ✓ " : ""}{r.question_ceb ? "Bisaya ✓" : ""}</p>}
                 </td>
                 <td className="px-3 py-2 text-[12.5px]">{r.topic_name ?? <Pill tone="amber">No topic</Pill>}</td>
-                <td className="px-3 py-2"><StatusPill status={r.status} /></td>
+                <td className="px-3 py-2"><StatusPill status={r.status} />{isPublic(r.id) && <span className="ml-1"><Pill tone="blue">Visitors</Pill></span>}</td>
                 <td className="px-3 py-2 text-[12px]">
                   {r.overdue ? <span className="inline-flex items-center gap-1 text-amber-800"><AlertTriangle size={12} /> {r.last_reviewed_at ? shortDate(r.last_reviewed_at) : "Never"}</span> : shortDate(r.last_reviewed_at)}
                 </td>
