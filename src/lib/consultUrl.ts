@@ -17,7 +17,7 @@ export const DEFAULT_TAB: CtTab = "main-dashboard";
 
 /** Every parameter of the tool. When the person leaves the tool they are all taken out of the address. */
 export const CT_PARAMS = [
-  "ctTab", "ctPage", "ctSearch", "ctFrom", "ctTo", "ctVisit", "ctStatus", "ctConsultant", "ctSort", "ctGroup", "ctTerm", "ctAttention", "ctKind", "ctView", "ctDate", "ctStaff", "ctQueue", "ctApproved", "ctRecord", "ctMode",
+  "ctTab", "ctPage", "ctSearch", "ctFrom", "ctTo", "ctVisit", "ctStatus", "ctConsultant", "ctSort", "ctGroup", "ctTerm", "ctAttention", "ctKind", "ctRenewal", "ctView", "ctDate", "ctStaff", "ctQueue", "ctApproved", "ctRecord", "ctMode",
 ] as const;
 
 export type Patch = Record<string, string | null>;
@@ -95,16 +95,16 @@ export function casesToParams(v: { filters: { search: string; term: string; grou
 }
 
 // ── Probationary Monitoring ──
-const PROBATION_KEYS = ["ctPage", "ctSearch", "ctAttention", "ctKind", "ctSort"];
+const PROBATION_KEYS = ["ctPage", "ctSearch", "ctAttention", "ctKind", "ctRenewal", "ctSort"];
 export function probationFromSearch(search: string): RememberedProbationView | null {
   const p = new URLSearchParams(search);
   if (parseCtTab(search) !== "probation-monitoring" || !has(p, PROBATION_KEYS)) return null;
   const [sortKey, sortDir] = (p.get("ctSort") ?? "name-asc").split("-");
-  return readRememberedProbation(JSON.stringify({ filters: { search: p.get("ctSearch") ?? "", attention: csv(p.get("ctAttention")), kind: p.get("ctKind") ?? "" }, sortKey, sortDir, page: pageOf(p) }));
+  return readRememberedProbation(JSON.stringify({ filters: { search: p.get("ctSearch") ?? "", attention: csv(p.get("ctAttention")), kind: p.get("ctKind") ?? "", renewal: csv(p.get("ctRenewal")) }, sortKey, sortDir, page: pageOf(p) }));
 }
-export function probationToParams(v: { filters: { search: string; attention: string[]; kind: string }; sortKey: string; sortDir: string; page: number }): Patch {
+export function probationToParams(v: { filters: { search: string; attention: string[]; kind: string; renewal: string[] }; sortKey: string; sortDir: string; page: number }): Patch {
   const sort = `${v.sortKey}-${v.sortDir}`;
-  return { ctPage: pageParam(v.page), ctSearch: textParam(v.filters.search), ctAttention: v.filters.attention.length ? v.filters.attention.join(",") : null, ctKind: v.filters.kind || null, ctSort: sort === "name-asc" ? null : sort };
+  return { ctPage: pageParam(v.page), ctSearch: textParam(v.filters.search), ctAttention: v.filters.attention.length ? v.filters.attention.join(",") : null, ctKind: v.filters.kind || null, ctRenewal: v.filters.renewal.length ? v.filters.renewal.join(",") : null, ctSort: sort === "name-asc" ? null : sort };
 }
 
 // ── Appointments ──

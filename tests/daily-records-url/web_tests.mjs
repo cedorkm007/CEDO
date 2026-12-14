@@ -42,7 +42,7 @@ await test("every list comes back from the address exactly as it was written (pa
   const c = { filters: { search: "ana", term: "all", group: "ready" }, page: 2 };
   assert.deepEqual(U.casesFromSearch(U.applyPatch("?ctTab=renewal-cases", U.casesToParams(c))), c);
   assert.equal(U.casesFromSearch("?ctTab=renewal-cases&ctGroup=weird").filters.group, "");
-  const p = { filters: { search: "", attention: ["soon", "no_study_plan"], kind: "temporary" }, sortKey: "deadline", sortDir: "desc", page: 4 };
+  const p = { filters: { search: "", attention: ["soon", "no_study_plan"], kind: "temporary", renewal: ["renewed", "not_applied"] }, sortKey: "deadline", sortDir: "desc", page: 4 };
   assert.deepEqual(U.probationFromSearch(U.applyPatch("?ctTab=probation-monitoring", U.probationToParams(p))), p);
   assert.equal(U.probationFromSearch("?ctTab=probation-monitoring&ctAttention=made_up").filters.attention.length, 0);
   assert.deepEqual(U.calendarFromSearch(`?ctTab=appointments&ctView=day&ctDate=2026-11-25&ctStaff=${ID}`), { view: "day", anchor: "2026-11-25", staff: ID });

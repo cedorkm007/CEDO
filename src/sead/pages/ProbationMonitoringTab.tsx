@@ -16,13 +16,14 @@ import { useTabActive } from "@/lib/keepAlive";
 import { probationFromSearch, probationToParams } from "@/lib/consultUrl";
 import { ctReplace } from "../consultUrl";
 import {
-  ATTENTION_OPTIONS, EMPTY_PROBATION_FILTERS, incSummary, KIND_OPTIONS, PROBATION_PAGE_SIZE, PROBATION_REMEMBER_KEY, probationFiltersActive, readRememberedProbation,
+  ATTENTION_OPTIONS, EMPTY_PROBATION_FILTERS, incSummary, KIND_OPTIONS, PROBATION_PAGE_SIZE, PROBATION_REMEMBER_KEY, probationFiltersActive, readRememberedProbation, RENEWAL_OPTIONS, renewalStatusLabel,
   type ProbationFilters, type ProbationKind,
 } from "@/lib/probationView";
 
 const TH = "px-3 py-2.5 text-left text-[13px] font-medium text-slate-600 whitespace-nowrap";
 const FIELD = "rounded-lg border border-[#062444]/25 bg-white px-2.5 py-2 text-[14px] text-slate-900";
-const COLS = 7;
+const COLS = 8;
+const RENEWAL_TONE = { good: "font-semibold text-green-800", bad: "font-semibold text-red-700", warn: "font-semibold text-amber-800", plain: "text-slate-800" };
 const TONE: Record<string, string> = {
   none: "text-slate-600", ok: "text-slate-800", soon: "font-semibold text-amber-800", passed: "font-semibold text-red-700", unset: "text-slate-800",
 };
@@ -83,6 +84,7 @@ export function ProbationMonitoringTab() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [missing, setMissing] = useState(false);
+  const [renewalMissing, setRenewalMissing] = useState(false);
   const request = useRef(0);
   const [viewingScholar, setViewingScholar] = useState<ScholarInformationRow | null>(null);
   const [viewingInfoId, setViewingInfoId] = useState<string | null>(null);
@@ -121,7 +123,7 @@ export function ProbationMonitoringTab() {
     setError(""); setMissing(false);
     const last = pageCount(r.total, PROBATION_PAGE_SIZE);
     if (r.total > 0 && page > last) { setPage(last); return; }      // fewer pages now (a filter or a clean-up): go to the last one
-    setRows(r.rows); setTotal(r.total);
+    setRows(r.rows); setTotal(r.total); setRenewalMissing(r.renewalMissing);
   }, [filters, sort, page]);
   useEffect(() => { void load(); }, [load]);
 
@@ -158,6 +160,7 @@ export function ProbationMonitoringTab() {
   const today = manilaToday();
   const anyFilter = probationFiltersActive(filters) || typed.trim() !== "";
   const skeleton = loading && (rows === null || rows.length === 0);      // the first load, or a load after a list with nothing in it; a page change keeps the old rows (dimmed) until the new ones arrive
+  const renewalTerm = rows?.find(r => r.renewalTerm)?.renewalTerm ?? null;      // the same for every row: the current renewal term
 
   return (
     <div>
@@ -176,10 +179,12 @@ export function ProbationMonitoringTab() {
             {KIND_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </label>
+        <div className="w-60"><MultiSelect label="Renewal status" options={RENEWAL_OPTIONS} selected={filters.renewal} onChange={renewal => change({ renewal: renewal as ProbationFilters["renewal"] })} /></div>
         {anyFilter && <button type="button" onClick={clear} className="pb-2 text-[13.5px] font-semibold text-[#00709f] hover:underline">Clear filters</button>}
       </div>
 
       {missing && <p role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[14px] text-amber-950">The Probationary Monitoring list needs the latest database update (supabase_migration_consultation_probation_paging.sql). Ask the IT admin to run it.</p>}
+      {renewalMissing && <p role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[14px] text-amber-950">The Renewal status column and filter need the latest database update (supabase_migration_consultation_probation_renewal_status.sql). Until it is run they stay empty and the filter does nothing.</p>}
       {error && <p role="alert" className="mb-3 text-[14px] text-red-700">Couldn't load the scholars: {error}</p>}
 
       <div className="overflow-hidden rounded-2xl border border-[#e6ecf5] bg-white">
@@ -188,10 +193,11 @@ export function ProbationMonitoringTab() {
           <colgroup>
             <col style={{ width: 34 }} />
             <col />
-            <col style={{ width: 190 }} />
-            <col style={{ width: 220 }} />
-            <col style={{ width: 130 }} />
-            <col style={{ width: 130 }} />
+            <col style={{ width: 165 }} />
+            <col style={{ width: 150 }} />
+            <col style={{ width: 180 }} />
+            <col style={{ width: 120 }} />
+            <col style={{ width: 120 }} />
             <col style={{ width: 80 }} />
           </colgroup>
           <thead>
@@ -199,7 +205,8 @@ export function ProbationMonitoringTab() {
               <th scope="col" className={TH}><span className="sr-only">Open</span></th>
               <SortableTh label="Name" sortKey="name" sortState={sortState} onSort={toggleSort} className={TH} />
               <th scope="col" className={TH}>Course · Year · School</th>
-              <SortableTh label="Renewal (INC · study plan)" sortKey="deadline" sortState={sortState} onSort={toggleSort} className={TH} />
+              <th scope="col" className={TH}>Renewal status{renewalTerm && <span className="block whitespace-normal text-[11.5px] font-normal">{renewalTerm}</span>}</th>
+              <SortableTh label="INC · study plan" sortKey="deadline" sortState={sortState} onSort={toggleSort} className={TH} />
               <th scope="col" className={TH}>Study Plan</th>
               <th scope="col" className={TH} title="Academic Contract Update">Contract Update</th>
               <th scope="col" className={`${TH} text-center`}>Actions</th>
@@ -225,6 +232,9 @@ export function ProbationMonitoringTab() {
                       <td className="px-3 py-2.5 text-slate-700">
                         <span className="block truncate" title={r.course || undefined}>{r.course || "—"}</span>
                         <span className="block truncate text-[12.5px] text-slate-600" title={r.school || undefined}>{[r.yearLevel, r.school].filter(Boolean).join(" · ") || "—"}</span>
+                      </td>
+                      <td className="px-3 py-2.5 text-[13px]">
+                        {renewalMissing ? <span className="text-slate-600">—</span> : <span className={RENEWAL_TONE[renewalStatusLabel(r.renewalStage, r.renewalLate).tone]}>{renewalStatusLabel(r.renewalStage, r.renewalLate).text}</span>}
                       </td>
                       <td className="px-3 py-2.5 text-[13px]">
                         {r.temporary && <span className="mb-1 inline-block rounded-full border border-amber-400 bg-amber-50 px-2 py-0.5 text-[12.5px] font-bold text-amber-900">Temporary — INC</span>}
