@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, BarChart3, MessagesSquare, Plus, Search, Users } from "lucide-react";
+import { AlertTriangle, BarChart3, Globe, MessagesSquare, Plus, Search, Users } from "lucide-react";
 import { ToolPage, ToolTabs, type ToolView } from "@/app/components/ToolHeader";
 import * as api from "./helpdeskApi";
 import { QueueList } from "./components/QueueList";
@@ -7,13 +7,16 @@ import { ChatView } from "./components/ChatView";
 import { ReportsPanel } from "./components/ReportsPanel";
 import { NewChatModal } from "./components/NewChatModal";
 import { OutreachPanel } from "./components/OutreachPanel";
+import { VisitorsPanel } from "./components/VisitorsPanel";
 import { Btn, ErrorLine, inputAuto, inputClass } from "@/faqmanager/components/faqUi";
 import { TAB_LABEL, TAB_ORDER, type ListTab } from "./helpdeskLogic";
 
 const PAGE_SIZE = 25;
 const POLL_MS = 10_000;
-const VIEWS: ToolView<"chats" | "outreach" | "reports">[] = [
+type View = "chats" | "visitors" | "outreach" | "reports";
+const VIEWS: ToolView<View>[] = [
   { key: "chats", label: "Chats", icon: <MessagesSquare size={14} /> },
+  { key: "visitors", label: "Visitors", icon: <Globe size={14} /> },
   { key: "outreach", label: "Staff chats", icon: <Users size={14} /> },
   { key: "reports", label: "Reports", icon: <BarChart3 size={14} /> },
 ];
@@ -35,7 +38,8 @@ export function HelpdeskPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
-  const [view, setView] = useState<"chats" | "outreach" | "reports">("chats");
+  const [view, setView] = useState<View>("chats");
+  const [visitorUnread, setVisitorUnread] = useState(0);
   const [newChat, setNewChat] = useState(false);
   const [outreachSelected, setOutreachSelected] = useState<string | null>(null);
   const [outreachKey, setOutreachKey] = useState(0);
@@ -58,6 +62,15 @@ export function HelpdeskPage() {
   useEffect(() => { const t = setInterval(() => { if (!document.hidden) void loadList(); }, POLL_MS); return () => clearInterval(t); }, [loadList]);
 
   const full = counts?.full !== false;
+  // how many visitor chats wait (nothing is shown before the visitor chat's database update is run)
+  useEffect(() => {
+    if (!full) return;
+    const look = () => void api.visitorCounts().then(r => { if (r.ok) setVisitorUnread(r.data.unread); });
+    look();
+    const t = setInterval(() => { if (!document.hidden) look(); }, POLL_MS * 3);
+    return () => clearInterval(t);
+  }, [full]);
+  const views = VIEWS.map(v => (v.key === "visitors" && visitorUnread > 0 ? { ...v, label: `Visitors (${visitorUnread})` } : v));
   const tabs = full ? TAB_ORDER : (["all"] as ListTab[]);
   useEffect(() => { if (!full && tab !== "all") setTab("all"); }, [full, tab]);
   const badge = (t: ListTab) => (t === "new" ? counts?.new : t === "mine" ? counts?.mine : t === "waiting" ? counts?.waiting : 0) || 0;
@@ -69,7 +82,7 @@ export function HelpdeskPage() {
     <ToolPage id="helpdesk" title="Scholar Helpdesk" icon={<MessagesSquare size={20} />} aboutLabel="About the Scholar Helpdesk" className="pb-20"
       about={full ? "Chats that the assistant forwarded to staff. Answer them here; the scholar sees your answer in their chat." : "You can open and answer the URGENT chats here. Helpdesk staff handle the others."}
       action={full && <Btn small className="ml-auto" onClick={() => setNewChat(true)}><Plus size={14} /> New chat</Btn>}
-      views={full ? VIEWS : undefined} view={view} onView={setView} viewsLabel="Helpdesk view"
+      views={full ? views : undefined} view={view} onView={setView} viewsLabel="Helpdesk view"
       top={view === "chats" && (<>
         {(counts?.urgent_open ?? 0) > 0 && (
           <p role="alert" className="mb-4 flex items-center gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-[13px] font-semibold text-red-800">
@@ -79,6 +92,8 @@ export function HelpdeskPage() {
         )}
         <ToolTabs label="Chats" value={tab} onChange={t => { setTab(t); setOffset(0); setSelected(null); }} tabs={tabs.map(t => ({ key: t, label: TAB_LABEL[t], badge: badge(t) }))} />
       </>)}>
+
+      {view === "visitors" && full && <VisitorsPanel onUnread={setVisitorUnread} />}
 
       {view === "reports" && full && <ReportsPanel />}
 

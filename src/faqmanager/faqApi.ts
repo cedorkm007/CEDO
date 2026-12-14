@@ -48,6 +48,9 @@ export const items = (filter: Partial<FaqFilter>, limit: number, offset: number)
   rpc<{ total: number; rows: FaqRow[] }>("faq_admin_items", { p_filter: filter, p_limit: limit, p_offset: offset });
 export const item = (id: string) => rpc<FaqRow>("faq_admin_item", { p_id: id });
 export const saveItem = (p: Record<string, unknown>) => rpc<string>("faq_admin_save_item", { p });
+// which FAQs people who are not signed in may see (supabase_migration_visitor_chat.sql; before it is run these answer with an error and the screens hide the controls)
+export const publicIds = () => rpc<string[]>("faq_admin_public_ids");
+export const setPublic = (ids: string[], on: boolean) => rpc<number>("faq_admin_set_public", { p_ids: ids, p_public: on });
 export const setStatus = (ids: string[], status: string) => rpc<{ changed: number; skipped: { id: string; question: string; reason: string }[] }>("faq_admin_set_status", { p_ids: ids, p_status: status });
 export const markReviewed = (ids: string[]) => rpc("faq_admin_mark_reviewed", { p_ids: ids });
 export const deleteItem = (id: string) => rpc("faq_admin_delete_item", { p_id: id });

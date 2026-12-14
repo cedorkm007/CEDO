@@ -13,7 +13,8 @@ await seedDb(db);
 const q = async (sql, params = []) => (await db.query(sql, params)).rows;
 const read = f => fs.readFileSync(f, "utf8");
 const FILE = "supabase_migration_sdp_update_p9_a_close_functions.sql", UNDO = "undo_sdp_update_p9_a.sql";
-const VISITOR = ["resolve_staff_login_email", "resolve_scholar_login_email", "resolve_school_login_email", "request_school_password_reset", "get_public_scholar_emergency_info", "join_presentation_session", "submit_presentation_response", "get_presentation_session_state", "get_financial_assistance_status", "get_public_survey", "submit_my_survey_response"];
+const VISITOR = ["resolve_staff_login_email", "resolve_scholar_login_email", "resolve_school_login_email", "request_school_password_reset", "get_public_scholar_emergency_info", "join_presentation_session", "submit_presentation_response", "get_presentation_session_state", "get_financial_assistance_status", "get_public_survey", "submit_my_survey_response",
+  "visitor_menu", "visitor_answer", "visitor_search", "visitor_start", "visitor_send", "visitor_poll"];      // the visitor chat on the public website
 const BY_DESIGN = `select oid::regprocedure::text s from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and ((p.prorettype = 'trigger'::regtype)
   or exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
   or exists (select 1 from pg_policies pol where coalesce(pol.qual,'') || ' ' || coalesce(pol.with_check,'') ~ ('\\m' || p.proname || '\\('))
@@ -35,7 +36,7 @@ console.log("\nVisitors (not signed in)");
 const anon = await execSet("anon");
 const byDesign = new Set((await q(BY_DESIGN)).map(r => r.s));
 const open = [...anon].filter(s => !byDesign.has(s));
-check("the only functions visitors can still run (besides rule helpers, triggers and extension functions) are the eleven their pages call", open.length === VISITOR.length && VISITOR.every(v => open.some(s => s.split("(")[0].replace(/^public\./, "") === v)), open.join(", "));
+check("the only functions visitors can still run (besides rule helpers, triggers and extension functions) are the ones their pages call", open.length === VISITOR.length && VISITOR.every(v => open.some(s => s.split("(")[0].replace(/^public\./, "") === v)), open.join(", "));
 check("a visitor can still call the sign-in look-up and the public survey page", await notDenied(null, "select public.resolve_staff_login_email('nobody')", "anon") && await notDenied(null, "select public.get_public_survey('x')", "anon"));
 check("a visitor can no longer run the helpers that hand out data", await denied(null, "select public._sdp_period_totals('2025-2026', '1st Semester')", "anon")
   && await denied(null, "select public.get_scholar_grading_config_for_staff('TEST-0001')", "anon") && await denied(null, "select public.scholars_sdp_checklist_page('2025-2026', '1st Semester', '', 'all', 'name', 'asc', 1, 10)", "anon"));

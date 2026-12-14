@@ -34,6 +34,11 @@ export function FaqEditor({ id, topics, defaultTopicId, onClose, onSaved }: { id
   const [error, setError] = useState("");
   const [lastSaved, setLastSaved] = useState("");
   const forms = useLoad(() => api.formList(), "forms");
+  const shown = useLoad(() => api.publicIds(), "public");      // no data = the visitor chat's database update is not run: the tick stays hidden
+  const wasPublic = !!id && !!shown.data?.includes(id);
+  const [publicTick, setPublicTick] = useState<boolean | null>(null);      // null = not touched
+  const isPublic = publicTick ?? wasPublic;
+  const publicChanged = publicTick !== null && publicTick !== wasPublic;
   const choices = useMemo(() => topicChoices(topics), [topics]);
 
   useEffect(() => {
@@ -45,7 +50,7 @@ export function FaqEditor({ id, topics, defaultTopicId, onClose, onSaved }: { id
   useEffect(() => { if (!id && draft && !lastSaved) setLastSaved(JSON.stringify(draft)); }, [id, draft, lastSaved]);
 
   const dirty = !!draft && JSON.stringify(draft) !== lastSaved;
-  function close() { if (dirty && !window.confirm("You have changes that are not saved. Close without saving?")) return; onClose(); }
+  function close() { if ((dirty || publicChanged) && !window.confirm("You have changes that are not saved. Close without saving?")) return; onClose(); }
 
   const set = <K extends keyof FaqDraft>(key: K, value: FaqDraft[K]) => setDraft(d => (d ? { ...d, [key]: value } : d));
 
@@ -56,8 +61,12 @@ export function FaqEditor({ id, topics, defaultTopicId, onClose, onSaved }: { id
     if (problem) { setError(problem); return; }
     setBusy(true); setError("");
     const out = await api.saveItem(draftPayload(next));
+    if (out.ok === false) { setBusy(false); setError(out.error); return; }
+    if (publicChanged) {
+      const pub = await api.setPublic([out.data], isPublic);
+      if (pub.ok === false) { setBusy(false); onSaved(); setError(`The FAQ was saved, but "Show to visitors" was not: ${pub.error}`); return; }
+    }
     setBusy(false);
-    if (out.ok === false) { setError(out.error); return; }
     onSaved();
     onClose();
   }
@@ -144,12 +153,16 @@ export function FaqEditor({ id, topics, defaultTopicId, onClose, onSaved }: { id
                   {(["draft", "published", "archived"] as const).map(s => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
                 </select>
               </Field>
+              {shown.data && (
+                <label className="flex items-start gap-2 text-[13px]"><input type="checkbox" className="mt-0.5" checked={isPublic} onChange={e => setPublicTick(e.target.checked)} />
+                  <span><strong>Show to visitors</strong> (people who are not signed in, on the public website). Only when the FAQ is published.</span></label>
+              )}
               {id && <Hint>Every save counts as reviewed today, and the old wording is kept in History.</Hint>}
               <ErrorLine>{error}</ErrorLine>
               <div className="flex flex-wrap justify-end gap-2">
                 <Btn kind="ghost" onClick={close}>Cancel</Btn>
                 {draft.status !== "published" && <Btn kind="ghost" disabled={busy} onClick={() => void save("published")}>Save and publish</Btn>}
-                <Btn disabled={busy || !dirty} onClick={() => void save()}>{busy ? "Saving…" : "Save"}</Btn>
+                <Btn disabled={busy || (!dirty && !publicChanged)} onClick={() => void save()}>{busy ? "Saving…" : "Save"}</Btn>
               </div>
             </div>
           )}
