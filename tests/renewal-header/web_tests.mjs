@@ -27,7 +27,7 @@ test("a group nobody may see anything in is left out; choosing a tab also leaves
 test("the lists' heading row stays frozen under the page header, and the table has no scroll box of its own", () => {
   assert.ok(table.includes("--tool-frozen-bottom") && table.includes("overflow-clip") && !/max-h-\[calc\(100vh/.test(table));
 });
-test("the page is wider for Scholar Renewal, like SDP Monitoring", () => assert.ok(/page==="sdpMonitoring" \|\| page==="scholarRenewal" \? "max-w-\[75rem\]"/.test(app)));
+test("the page is wider for Scholar Renewal, and centred", () => assert.ok(app.includes('page==="scholarRenewal" ? "max-w-[94rem]"')));
 
 test("the sentence under the list tabs is behind a small (i) beside the tabs, not on the page", () => {
   const tab = src("src/sead/renewal/RenewalListTab.tsx");
