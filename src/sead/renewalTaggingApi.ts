@@ -51,3 +51,21 @@ export async function untagScholars(schoolYear: string, term: string, ids: strin
   if (error) return failed(error);
   return { ok: true, removed: Number(data) || 0 };
 }
+
+/** "Renew now": renews the IDs at once, without the renewal process. With checkOnly nothing changes: it only says what would happen. `application` = the step of an application that was in progress. */
+export interface DirectRenewResult {
+  scholars: { id: string; name: string; school: string; status: string; application: string | null }[];
+  already: { id: string; name: string }[]; notFound: string[]; skipped: { id: string; name: string; reason: string }[];
+}
+export async function directRenew(schoolYear: string, term: string, ids: string[], remarks: string, checkOnly: boolean): Promise<{ ok: true; result: DirectRenewResult } | Failed> {
+  const { data, error } = await supabase.rpc("renewal_direct_renew", { p_school_year: schoolYear, p_term: term, p_ids: ids, p_remarks: remarks, p_check_only: checkOnly });
+  if (error) return failed(error);
+  const r = (data ?? {}) as Row;
+  const list = (v: unknown) => (v ?? []) as Row[];
+  return { ok: true, result: {
+    scholars: list(r.scholars).map(x => ({ id: str(x.id), name: str(x.name), school: str(x.school), status: str(x.status), application: x.application == null ? null : str(x.application) })),
+    already: list(r.already).map(x => ({ id: str(x.id), name: str(x.name) })),
+    notFound: ((r.not_found ?? []) as unknown[]).map(str),
+    skipped: list(r.skipped).map(x => ({ id: str(x.id), name: str(x.name), reason: str(x.reason) })),
+  } };
+}
