@@ -6,12 +6,12 @@ import { ExportButton } from "@/app/components/ExportButtons";
 
 const TEMPLATE_HEADERS = [
   "Name", "Barangay", "School", "Program", "Year Level", "Vulnerable Sector",
-  "Mode of Application (Walk-in or People's Day)", "Email",
+  "Mode of Application (Walk-in or People's Day)", "Email", "Contact Number",
   "Father's First Name", "Father's Middle Initial", "Father's Last Name",
   "Mother's First Name", "Mother's Middle Initial", "Mother's Last Name",
 ];
 const TEMPLATE_SAMPLE_ROWS = [
-  ["Juan Dela Cruz", "Carmen", "Cagayan de Oro College PHINMA", "BS Criminology", "1st Year", "Solo Parent", "Walk-in", "juan.delacruz@example.com", "Pedro", "D", "Dela Cruz", "Maria", "S", "Dela Cruz"],
+  ["Juan Dela Cruz", "Carmen", "Cagayan de Oro College PHINMA", "BS Criminology", "1st Year", "Solo Parent", "Walk-in", "juan.delacruz@example.com", "0917 123 4567", "Pedro", "D", "Dela Cruz", "Maria", "S", "Dela Cruz"],
 ];
 
 interface ParsedRow {
@@ -25,6 +25,9 @@ interface ParsedRow {
 function downloadTemplate() {
   downloadCsv("financial-assistance-applicants-template.csv", toCsv(TEMPLATE_HEADERS, TEMPLATE_SAMPLE_ROWS));
 }
+
+/** Excel drops the leading 0 of a mobile number typed into a CSV (0917... becomes 917...); put it back. Anything else is kept as typed. */
+export const contactNumberFromSheet = (raw: string): string => (/^9\d{9}$/.test(raw) ? `0${raw}` : raw);
 
 function normalizeMode(raw: string): FaModeOfApplication | null {
   const s = raw.trim().toLowerCase().replace(/[^a-z]/g, "");
@@ -47,6 +50,7 @@ function parseAndValidate(text: string): { rows: ParsedRow[]; headerError?: stri
     vulnerableSector: findColumn(headers, ["vulnerable sector", "vulnerablesector"]),
     mode: findColumn(headers, ["mode of application (walk-in or people's day)", "mode of application", "mode"]),
     contactEmail: findColumn(headers, ["email", "email address"]),
+    contactNumber: findColumn(headers, ["contact number", "contact no", "contact no.", "mobile number", "phone number"]),
     fatherFirstName: findColumn(headers, ["father's first name", "father first name", "father firstname"]),
     fatherMiddleInitial: findColumn(headers, ["father's middle initial", "father middle initial"]),
     fatherLastName: findColumn(headers, ["father's last name", "father last name", "father lastname"]),
@@ -76,7 +80,7 @@ function parseAndValidate(text: string): { rows: ParsedRow[]; headerError?: stri
         yearLevel: cell(r, idx.yearLevel), vulnerableSector: cell(r, idx.vulnerableSector), modeOfApplication: mode,
         fatherFirstName: cell(r, idx.fatherFirstName), fatherMiddleInitial: cell(r, idx.fatherMiddleInitial), fatherLastName: cell(r, idx.fatherLastName),
         motherFirstName: cell(r, idx.motherFirstName), motherMiddleInitial: cell(r, idx.motherMiddleInitial), motherLastName: cell(r, idx.motherLastName),
-        contactEmail: cell(r, idx.contactEmail),
+        contactEmail: cell(r, idx.contactEmail), contactNumber: contactNumberFromSheet(cell(r, idx.contactNumber)),
       },
     };
   });
@@ -93,7 +97,7 @@ export function BulkFinancialAssistanceUploadModal({
   const [headerError, setHeaderError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [results, setResults] = useState<{ row: ParsedRow; ok: boolean; error?: string }[] | null>(null);
+  const [results, setResults] = useState<{ row: ParsedRow; ok: boolean; error?: string; warning?: string }[] | null>(null);
 
   const validRows = rows.filter(r => r.ok);
   const invalidRows = rows.filter(r => !r.ok);
@@ -115,10 +119,10 @@ export function BulkFinancialAssistanceUploadModal({
     if (validRows.length === 0) return;
     setUploading(true);
     setProgress(0);
-    const outcomes: { row: ParsedRow; ok: boolean; error?: string }[] = [];
+    const outcomes: { row: ParsedRow; ok: boolean; error?: string; warning?: string }[] = [];
     for (const row of validRows) {
       const result = await createFinancialAssistanceApplicant({ periodId, ...row.applicant! });
-      outcomes.push({ row, ok: result.ok, error: result.error });
+      outcomes.push({ row, ok: result.ok, error: result.error, warning: result.warning });
       setProgress(outcomes.length);
     }
     setUploading(false);
@@ -152,6 +156,13 @@ export function BulkFinancialAssistanceUploadModal({
               <p className="text-sm font-semibold text-[#062444] mb-1">
                 {successCount} applicant{successCount === 1 ? "" : "s"} added.
               </p>
+              {results.some(r => r.warning) && (
+                <div className="text-left mt-4 bg-amber-50 border border-amber-200 rounded-lg p-3 max-h-40 overflow-y-auto">
+                  {results.filter(r => r.warning).map((r, i) => (
+                    <p key={i} className="text-[12px] text-amber-900">Row {r.row.rowNumber}: {r.warning}</p>
+                  ))}
+                </div>
+              )}
               {failCount > 0 && (
                 <div className="text-left mt-4 bg-red-50 border border-red-100 rounded-lg p-3 max-h-40 overflow-y-auto">
                   <p className="text-[12.5px] font-semibold text-red-600 mb-1.5">{failCount} row(s) failed:</p>

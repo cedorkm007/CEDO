@@ -3683,7 +3683,8 @@ export default function App() {
     <SidebarProvider className="bg-background">
       <TopNav user={currentUser} page={page} setPage={setPage} onSignOut={handleSignOut} unreadCount={unreadCount}/>
       <AppSidebar user={currentUser} page={page} setPage={setPage}/>
-      <SidebarInset>
+      {/* the Financial Assistance table is wide: let it scroll inside its box instead of widening the whole page */}
+      <SidebarInset className={page==="financialAssistanceTools" ? "min-w-0" : undefined}>
         {/* Revisions 3+4+5 (post-M7 browser review): widened from max-w-4xl
             (896px) to max-w-[68rem] (1088px) — exactly "1 inch wider each
             side" (1in = 96px, so +192px total) off the old baseline, per
@@ -3733,7 +3734,7 @@ export default function App() {
             rather than claiming stronger confirmation than a static
             review can actually provide. */}
         {/* Two exceptions: SDP Monitoring (its checklist needs room between the credit columns) may reach further to the right, keeping the left edge of the other pages. Scholar Renewal (its lists have many columns) is wider still and centred, with the same space on its left and right. */}
-        <div className={`w-full mx-auto ${page==="scholarRenewal" ? "max-w-[94rem]" : `${page==="sdpMonitoring" ? "max-w-[75rem]" : "max-w-[68rem]"} md:mr-0 md:ml-[max(0px,calc((100vw-68rem)/2-16rem))]`} px-4 pb-12`} style={{paddingTop:"4.5rem"}}>
+        <div className={`w-full mx-auto ${page==="financialAssistanceTools"||page==="scholarRenewal" ? "max-w-[94rem]" : `${page==="sdpMonitoring" ? "max-w-[75rem]" : "max-w-[68rem]"} md:mr-0 md:ml-[max(0px,calc((100vw-68rem)/2-16rem))]`} px-4 pb-12`} style={{paddingTop:"4.5rem"}}>
           {page==="home" && <HomePage user={currentUser} tasks={myTasks} leaveRequests={leaveRequests} allUsers={users} onSubmitLeave={handleSubmitLeave} onRetractLeave={handleRetractLeave} onEvidenceSubmit={handleEvidenceSubmit} accomplishmentLogs={accomplishmentLogs} onAddAccomplishment={handleAddAccomplishment}/>}
           {page==="profile" && <ProfilePage user={currentUser} onUpdate={handleUpdateProfile}/>}
           {page==="tasks" && <MyTasksPage tasks={myTasks} onUpdateTasks={handleUpdateMyTasks}/>}

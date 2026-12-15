@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, UploadCloud, QrCode, Pencil, Trash2, CheckCircle2, Clock, Settings2, X } from "lucide-react";
 import {
   fetchFinancialAssistancePeriods, createFinancialAssistancePeriod, fetchFinancialAssistanceApplicants,
   setFinancialAssistanceApplicantStatus, deleteFinancialAssistanceApplicant,
   fetchFinancialAssistanceApprovedInstructions, setFinancialAssistanceApprovedInstructions,
-  formatPeriodLabel, FA_SEMESTERS,
+  formatPeriodLabel, FA_SEMESTERS, financialAssistanceExtrasReady, saveFinancialAssistanceRemarks,
   type FinancialAssistancePeriod, type FinancialAssistanceApplicant,
 } from "../financialAssistanceApi";
 import { useSort, SortableTh } from "@/app/components/SortableTable";
@@ -30,6 +30,8 @@ export function FinancialAssistanceTab() {
 
   const [applicants, setApplicants] = useState<FinancialAssistanceApplicant[]>([]);
   const [loadingApplicants, setLoadingApplicants] = useState(false);
+  const [extrasReady, setExtrasReady] = useState(true);
+  useEffect(() => { financialAssistanceExtrasReady().then(setExtrasReady); }, []);
 
   const [showAdd, setShowAdd] = useState(false);
   const [editing, setEditing] = useState<FinancialAssistanceApplicant | null>(null);
@@ -69,9 +71,17 @@ export function FinancialAssistanceTab() {
     if (result.ok) loadApplicants();
   }
 
+  async function handleSaveRemarks(id: string, remarks: string) {
+    const result = await saveFinancialAssistanceRemarks(id, remarks);
+    // the list is changed in place (no reload), so a remark being typed in another row is not interrupted
+    if (result.ok) setApplicants(rows => rows.map(r => (r.id === id ? { ...r, remarks } : r)));
+    return result;
+  }
+
   const { sorted, sortState, toggleSort } = useSort<FinancialAssistanceApplicant>(applicants, {
     referenceNumber: r => r.referenceNumber,
     name: r => r.name,
+    contactNumber: r => r.contactNumber,
     barangay: r => r.barangay,
     school: r => r.school,
     program: r => r.program,
@@ -80,10 +90,11 @@ export function FinancialAssistanceTab() {
     modeOfApplication: r => r.modeOfApplication,
     status: r => r.status,
     appliedAt: r => r.appliedAt,
+    remarks: r => r.remarks,
   });
 
   const { paged, search, setSearch, page, setPage, totalPages, filteredCount, pageSize } = usePaginatedList(sorted, {
-    searchKeys: ["name", "referenceNumber", "school", "barangay"],
+    searchKeys: ["name", "referenceNumber", "school", "barangay", "contactNumber", "remarks"],
   });
 
   const selectedPeriod = periods.find(p => p.id === selectedPeriodId) ?? null;
@@ -95,8 +106,8 @@ export function FinancialAssistanceTab() {
   function handleExportCsv() {
     setExportBusy("csv");
     const rows = exportRows();
-    const headers = ["Reference #", "Name", "Barangay", "School", "Program", "Year Level", "Vulnerable Sector", "Mode of Application", "Status", "Date Applied"];
-    const csvRows = rows.map(r => [r.referenceNumber, r.name, r.barangay, r.school, r.program, r.yearLevel, r.vulnerableSector, r.modeOfApplication, STATUS_META[r.status]?.label ?? r.status, new Date(r.appliedAt).toLocaleDateString()]);
+    const headers = ["Reference #", "Name", "Contact Number", "Barangay", "School", "Program", "Year Level", "Vulnerable Sector", "Mode of Application", "Status", "Date Applied", "Remarks"];
+    const csvRows = rows.map(r => [r.referenceNumber, r.name, r.contactNumber, r.barangay, r.school, r.program, r.yearLevel, r.vulnerableSector, r.modeOfApplication, STATUS_META[r.status]?.label ?? r.status, new Date(r.appliedAt).toLocaleDateString(), r.remarks]);
     downloadCsv(`financial-assistance-${selectedPeriod ? formatPeriodLabel(selectedPeriod) : "export"}.csv`, toCsv(headers, csvRows));
     setExportBusy(null);
   }
@@ -109,6 +120,7 @@ export function FinancialAssistanceTab() {
       columns: [
         { label: "Reference #", value: r => r.referenceNumber },
         { label: "Name", value: r => r.name, weight: 1.6 },
+        { label: "Contact No.", value: r => r.contactNumber, weight: 1.1 },
         { label: "Barangay", value: r => r.barangay },
         { label: "School", value: r => r.school, weight: 1.4 },
         { label: "Program", value: r => r.program, weight: 1.2 },
@@ -116,6 +128,7 @@ export function FinancialAssistanceTab() {
         { label: "Vulnerable Sector", value: r => r.vulnerableSector },
         { label: "Mode", value: r => r.modeOfApplication },
         { label: "Status", value: r => STATUS_META[r.status]?.label ?? r.status },
+        { label: "Remarks", value: r => r.remarks, weight: 1.6 },
       ],
       rows,
       filtersSummary: `Period: ${selectedPeriod ? formatPeriodLabel(selectedPeriod) : "—"}`,
@@ -128,9 +141,9 @@ export function FinancialAssistanceTab() {
     setExportBusy("word");
     const rows = exportRows();
     await generateFinancialAssistanceReport({
-      columns: ["Reference #", "Name", "Barangay", "School", "Program", "Year Level", "Vulnerable Sector", "Mode", "Status"],
-      columnWeights: [1, 1.6, 1, 1.4, 1.2, 1, 1, 1, 1],
-      rows: rows.map(r => [r.referenceNumber, r.name, r.barangay, r.school, r.program, r.yearLevel, r.vulnerableSector, r.modeOfApplication, STATUS_META[r.status]?.label ?? r.status]),
+      columns: ["Reference #", "Name", "Contact No.", "Barangay", "School", "Program", "Year Level", "Vulnerable Sector", "Mode", "Status", "Remarks"],
+      columnWeights: [1, 1.6, 1.1, 1, 1.4, 1.2, 1, 1, 1, 1, 1.6],
+      rows: rows.map(r => [r.referenceNumber, r.name, r.contactNumber, r.barangay, r.school, r.program, r.yearLevel, r.vulnerableSector, r.modeOfApplication, STATUS_META[r.status]?.label ?? r.status, r.remarks]),
       filtersSummary: `Period: ${selectedPeriod ? formatPeriodLabel(selectedPeriod) : "—"}`,
       generatedAt: new Date().toLocaleString(),
     });
@@ -174,49 +187,56 @@ export function FinancialAssistanceTab() {
             <ExportButtonGroup onExportCsv={handleExportCsv} onExportPdf={handleExportPdf} onExportWord={handleExportWord} busyFormat={exportBusy} disabled={applicants.length === 0} />
           </div>
 
-          <ListSearchBox value={search} onChange={setSearch} placeholder="Search by name, reference #, school, or barangay…" />
+          {!extrasReady && <p role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-950">Contact number and remarks need the latest database update (supabase_migration_financial_assistance_contact_remarks.sql). Until it is run they stay empty.</p>}
+          <ListSearchBox value={search} onChange={setSearch} placeholder="Search by name, reference #, school, barangay, contact number, or remarks…" />
 
           <div className="mt-3 overflow-x-auto border border-[#e6ecf5] rounded-lg">
             <table className="w-full text-[12.5px]">
               <thead>
                 <tr className="bg-[#f8fafd] text-left text-[11px] uppercase tracking-wide text-[#0088cc]">
-                  <SortableTh label="Reference #" sortKey="referenceNumber" sortState={sortState} onSort={toggleSort} className="px-3 py-2.5" />
-                  <SortableTh label="Name" sortKey="name" sortState={sortState} onSort={toggleSort} className="px-3 py-2.5" />
-                  <SortableTh label="Barangay" sortKey="barangay" sortState={sortState} onSort={toggleSort} className="px-3 py-2.5" />
-                  <SortableTh label="School" sortKey="school" sortState={sortState} onSort={toggleSort} className="px-3 py-2.5" />
-                  <SortableTh label="Program" sortKey="program" sortState={sortState} onSort={toggleSort} className="px-3 py-2.5" />
-                  <SortableTh label="Year Level" sortKey="yearLevel" sortState={sortState} onSort={toggleSort} className="px-3 py-2.5" />
-                  <SortableTh label="Vulnerable Sector" sortKey="vulnerableSector" sortState={sortState} onSort={toggleSort} className="px-3 py-2.5" />
-                  <SortableTh label="Mode" sortKey="modeOfApplication" sortState={sortState} onSort={toggleSort} className="px-3 py-2.5" />
-                  <SortableTh label="Status" sortKey="status" sortState={sortState} onSort={toggleSort} className="px-3 py-2.5" />
-                  <th className="px-3 py-2.5">Actions</th>
+                  <SortableTh label="Reference #" sortKey="referenceNumber" sortState={sortState} onSort={toggleSort} className="px-2 py-2.5" />
+                  <SortableTh label="Name" sortKey="name" sortState={sortState} onSort={toggleSort} className="px-2 py-2.5" />
+                  <SortableTh label="Contact Number" sortKey="contactNumber" sortState={sortState} onSort={toggleSort} className="px-2 py-2.5" />
+                  <SortableTh label="Barangay" sortKey="barangay" sortState={sortState} onSort={toggleSort} className="px-2 py-2.5" />
+                  <SortableTh label="School" sortKey="school" sortState={sortState} onSort={toggleSort} className="px-2 py-2.5" />
+                  <SortableTh label="Program" sortKey="program" sortState={sortState} onSort={toggleSort} className="px-2 py-2.5" />
+                  <SortableTh label="Year Level" sortKey="yearLevel" sortState={sortState} onSort={toggleSort} className="px-2 py-2.5" />
+                  <SortableTh label="Vulnerable Sector" sortKey="vulnerableSector" sortState={sortState} onSort={toggleSort} className="px-2 py-2.5" />
+                  <SortableTh label="Mode" sortKey="modeOfApplication" sortState={sortState} onSort={toggleSort} className="px-2 py-2.5" />
+                  <SortableTh label="Status" sortKey="status" sortState={sortState} onSort={toggleSort} className="px-2 py-2.5" />
+                  <SortableTh label="Remarks" sortKey="remarks" sortState={sortState} onSort={toggleSort} className="px-2 py-2.5 min-w-[200px]" />
+                  <th className="px-2 py-2.5">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {loadingApplicants ? (
-                  <tr><td colSpan={10} className="px-3 py-8 text-center text-slate-400">Loading…</td></tr>
+                  <tr><td colSpan={12} className="px-2 py-8 text-center text-slate-400">Loading…</td></tr>
                 ) : paged.length === 0 ? (
-                  <tr><td colSpan={10} className="px-3 py-8 text-center text-slate-400">No applicants match.</td></tr>
+                  <tr><td colSpan={12} className="px-2 py-8 text-center text-slate-400">No applicants match.</td></tr>
                 ) : (
                   paged.map(a => {
                     const meta = STATUS_META[a.status] ?? STATUS_META.processing;
                     return (
                       <tr key={a.id} className="border-t border-[#f0f3f8]">
-                        <td className="px-3 py-2.5 font-mono text-[#062444]">{a.referenceNumber}</td>
-                        <td className="px-3 py-2.5 font-semibold text-[#062444]">{a.name}</td>
-                        <td className="px-3 py-2.5 text-slate-500">{a.barangay}</td>
-                        <td className="px-3 py-2.5 text-slate-500">{a.school}</td>
-                        <td className="px-3 py-2.5 text-slate-500">{a.program}</td>
-                        <td className="px-3 py-2.5 text-slate-500">{a.yearLevel}</td>
-                        <td className="px-3 py-2.5 text-slate-500">{a.vulnerableSector}</td>
-                        <td className="px-3 py-2.5 text-slate-500">{a.modeOfApplication}</td>
-                        <td className="px-3 py-2.5">
+                        <td className="px-2 py-2.5 font-mono text-[#062444]">{a.referenceNumber}</td>
+                        <td className="px-2 py-2.5 font-semibold text-[#062444]">{a.name}</td>
+                        <td className="px-2 py-2.5 text-slate-500 whitespace-nowrap">{a.contactNumber}</td>
+                        <td className="px-2 py-2.5 text-slate-500">{a.barangay}</td>
+                        <td className="px-2 py-2.5 text-slate-500">{a.school}</td>
+                        <td className="px-2 py-2.5 text-slate-500">{a.program}</td>
+                        <td className="px-2 py-2.5 text-slate-500">{a.yearLevel}</td>
+                        <td className="px-2 py-2.5 text-slate-500">{a.vulnerableSector}</td>
+                        <td className="px-2 py-2.5 text-slate-500">{a.modeOfApplication}</td>
+                        <td className="px-2 py-2.5">
                           <button onClick={() => handleToggleStatus(a)}
                             className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold cursor-pointer hover:opacity-80 transition-opacity ${meta.className}`}>
                             <meta.Icon size={11} /> {meta.label}
                           </button>
                         </td>
-                        <td className="px-3 py-2.5">
+                        <td className="px-2 py-1.5">
+                          <RemarksCell key={a.id} name={a.name} remarks={a.remarks} disabled={!extrasReady} onSave={text => handleSaveRemarks(a.id, text)} />
+                        </td>
+                        <td className="px-2 py-2.5">
                           <div className="flex items-center gap-2">
                             <button onClick={() => setQrApplicant(a)} title="View QR" className="text-slate-400 hover:text-[#0088cc]"><QrCode size={15} /></button>
                             <button onClick={() => setEditing(a)} title="Edit" className="text-slate-400 hover:text-[#0088cc]"><Pencil size={14} /></button>
@@ -246,6 +266,7 @@ export function FinancialAssistanceTab() {
         <AddEditFinancialAssistanceApplicantModal
           periodId={selectedPeriodId}
           existing={editing}
+          extrasReady={extrasReady}
           onClose={() => { setShowAdd(false); setEditing(null); }}
           onSaved={applicant => {
             setShowAdd(false); setEditing(null); loadApplicants();
@@ -261,6 +282,46 @@ export function FinancialAssistanceTab() {
       {qrApplicant && <FinancialAssistanceQrModal applicant={qrApplicant} onClose={() => setQrApplicant(null)} />}
 
       {showInstructions && <ApprovedInstructionsModal onClose={() => setShowInstructions(false)} />}
+    </div>
+  );
+}
+
+/** The remarks of one applicant, typed straight into the list. Saved on leaving the box or pressing Enter (Shift+Enter = new line); Esc puts back what was saved. */
+function RemarksCell({ name, remarks, disabled, onSave }: {
+  name: string; remarks: string; disabled: boolean; onSave: (text: string) => Promise<{ ok: boolean; error?: string }>;
+}) {
+  const [draft, setDraft] = useState(remarks);
+  const [state, setState] = useState<"" | "saving" | "saved" | "failed">("");
+  const [error, setError] = useState("");
+  const focused = useRef(false);
+  const cancelled = useRef(false);
+  useEffect(() => { if (!focused.current) setDraft(remarks); }, [remarks]);
+
+  async function save() {
+    focused.current = false;
+    if (cancelled.current) { cancelled.current = false; setDraft(remarks); setState(""); return; }
+    const text = draft.trim();
+    if (text === remarks) { setDraft(remarks); setState(""); return; }
+    setState("saving");
+    const result = await onSave(text);
+    setError(result.error ?? "");
+    setState(result.ok ? "saved" : "failed");
+  }
+
+  return (
+    <div>
+      <textarea value={draft} rows={2} maxLength={1000} disabled={disabled} aria-label={`Remarks for ${name}`} placeholder={disabled ? "" : "Add remarks…"}
+        onChange={e => { setDraft(e.target.value); setState(""); }}
+        onFocus={() => { focused.current = true; }}
+        onBlur={save}
+        onKeyDown={e => {
+          if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.blur(); }
+          if (e.key === "Escape") { cancelled.current = true; e.currentTarget.blur(); }
+        }}
+        className="block w-full min-w-[180px] resize-y rounded-md border border-[#062444]/15 bg-white px-2 py-1 text-[12.5px] text-slate-700 outline-none focus:border-[#0088cc] disabled:bg-slate-100" />
+      {state === "saving" && <p className="text-[11px] text-slate-500">Saving…</p>}
+      {state === "saved" && <p role="status" className="text-[11px] text-emerald-700">Saved</p>}
+      {state === "failed" && <p role="alert" className="text-[11px] text-red-600">Not saved: {error}</p>}
     </div>
   );
 }
