@@ -36,6 +36,8 @@ export interface FinancialAssistanceApplicant {
   motherMiddleInitial: string;
   motherLastName: string;
   contactEmail: string;
+  contactNumber: string;
+  remarks: string;
   status: FaStatus;
   appliedAt: string;
   approvedAt: string | null;
@@ -57,6 +59,7 @@ export interface NewFinancialAssistanceApplicantInput {
   motherMiddleInitial: string;
   motherLastName: string;
   contactEmail: string;
+  contactNumber: string;
 }
 
 function periodLabel(p: { academicYear: string; semester: string }): string {
@@ -105,6 +108,8 @@ function rowToApplicant(r: Record<string, unknown>): FinancialAssistanceApplican
     motherMiddleInitial: String(r.mother_middle_initial ?? ""),
     motherLastName: String(r.mother_last_name ?? ""),
     contactEmail: String(r.contact_email ?? ""),
+    contactNumber: String(r.contact_number ?? ""),
+    remarks: String(r.remarks ?? ""),
     status: (r.status as FaStatus) ?? "processing",
     appliedAt: String(r.applied_at ?? ""),
     approvedAt: (r.approved_at as string | null) ?? null,
@@ -113,17 +118,29 @@ function rowToApplicant(r: Record<string, unknown>): FinancialAssistanceApplican
 
 const APPLICANT_COLUMNS = "id, period_id, reference_number, name, barangay, school, program, year_level, vulnerable_sector, mode_of_application, father_first_name, father_middle_initial, father_last_name, mother_first_name, mother_middle_initial, mother_last_name, contact_email, status, applied_at, approved_at";
 
+/** Contact number and remarks come with supabase_migration_financial_assistance_contact_remarks.sql; until it is run the database does not know them. */
+const EXTRA_COLUMNS = "contact_number, remarks";
+const isMissingExtra = (e: { code?: string; message?: string } | null): boolean => !!e && (e.code === "42703" || e.code === "PGRST204") && /contact_number|remarks/.test(e.message ?? "");
+
+export async function financialAssistanceExtrasReady(): Promise<boolean> {
+  const { error } = await supabase.from("financial_assistance_applicants").select(EXTRA_COLUMNS).limit(1);
+  return !isMissingExtra(error);
+}
+
 export async function fetchFinancialAssistanceApplicants(periodId: string): Promise<FinancialAssistanceApplicant[]> {
-  const { data, error } = await supabase
+  const read = (columns: string) => supabase
     .from("financial_assistance_applicants")
-    .select(APPLICANT_COLUMNS)
+    .select(columns)
     .eq("period_id", periodId)
     .order("created_at", { ascending: false });
+  let { data, error } = await read(`${APPLICANT_COLUMNS}, ${EXTRA_COLUMNS}`);
+  if (isMissingExtra(error)) ({ data, error } = await read(APPLICANT_COLUMNS));
   if (error || !data) return [];
   return (data as unknown as Record<string, unknown>[]).map(rowToApplicant);
 }
 
-export async function createFinancialAssistanceApplicant(input: NewFinancialAssistanceApplicantInput): Promise<{ ok: boolean; error?: string; id?: string; referenceNumber?: string }> {
+/** `warning` = the applicant WAS created but the contact number could not be saved (never report that as a failure: trying again would add the applicant twice). */
+export async function createFinancialAssistanceApplicant(input: NewFinancialAssistanceApplicantInput): Promise<{ ok: boolean; error?: string; warning?: string; id?: string; referenceNumber?: string }> {
   const { data, error } = await supabase.rpc("create_financial_assistance_applicant", {
     p_period_id: input.periodId, p_name: input.name, p_barangay: input.barangay || null,
     p_school: input.school || null, p_program: input.program || null, p_year_level: input.yearLevel || null,
@@ -135,10 +152,15 @@ export async function createFinancialAssistanceApplicant(input: NewFinancialAssi
   if (error) return { ok: false, error: error.message };
   const row = (data as { id: string; reference_number: string }[] | null)?.[0];
   if (!row) return { ok: false, error: "Failed to create applicant." };
-  return { ok: true, id: row.id, referenceNumber: row.reference_number };
+  const created = { ok: true, id: row.id, referenceNumber: row.reference_number };
+  const number = input.contactNumber.trim();
+  if (!number) return created;
+  const saved = await supabase.from("financial_assistance_applicants").update({ contact_number: number }).eq("id", row.id).select("id");
+  if (saved.error || !saved.data?.length) return { ...created, warning: `${input.name} was added, but the contact number was not saved. Open Edit and enter it again.` };
+  return created;
 }
 
-export async function updateFinancialAssistanceApplicant(id: string, input: Omit<NewFinancialAssistanceApplicantInput, "periodId">): Promise<{ ok: boolean; error?: string }> {
+export async function updateFinancialAssistanceApplicant(id: string, input: Omit<NewFinancialAssistanceApplicantInput, "periodId">, withContactNumber: boolean): Promise<{ ok: boolean; error?: string }> {
   const { error } = await supabase.from("financial_assistance_applicants").update({
     name: input.name, barangay: input.barangay || null, school: input.school || null,
     program: input.program || null, year_level: input.yearLevel || null,
@@ -146,9 +168,16 @@ export async function updateFinancialAssistanceApplicant(id: string, input: Omit
     father_first_name: input.fatherFirstName || null, father_middle_initial: input.fatherMiddleInitial || null, father_last_name: input.fatherLastName || null,
     mother_first_name: input.motherFirstName || null, mother_middle_initial: input.motherMiddleInitial || null, mother_last_name: input.motherLastName || null,
     contact_email: input.contactEmail || null,
+    ...(withContactNumber ? { contact_number: input.contactNumber.trim() || null } : {}),
     updated_at: new Date().toISOString(),
   }).eq("id", id);
   return error ? { ok: false, error: error.message } : { ok: true };
+}
+
+export async function saveFinancialAssistanceRemarks(id: string, remarks: string): Promise<{ ok: boolean; error?: string }> {
+  const { data, error } = await supabase.from("financial_assistance_applicants").update({ remarks: remarks || null, updated_at: new Date().toISOString() }).eq("id", id).select("id");
+  if (error) return { ok: false, error: error.message };
+  return data?.length ? { ok: true } : { ok: false, error: "This applicant could not be changed." };
 }
 
 export async function setFinancialAssistanceApplicantStatus(id: string, status: FaStatus): Promise<{ ok: boolean; error?: string }> {

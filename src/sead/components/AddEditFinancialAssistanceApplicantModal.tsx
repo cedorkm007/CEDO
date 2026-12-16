@@ -11,15 +11,17 @@ const EMPTY_FORM: FormState = {
   name: "", barangay: "", school: "", program: "", yearLevel: "", vulnerableSector: "", modeOfApplication: "",
   fatherFirstName: "", fatherMiddleInitial: "", fatherLastName: "",
   motherFirstName: "", motherMiddleInitial: "", motherLastName: "",
-  contactEmail: "",
+  contactEmail: "", contactNumber: "",
 };
 
 /** Add-or-edit dual-purpose modal — mirrors SurveyQuestionEditorModal.tsx's existing/create split. Only "Add" generates a reference number + QR (via the parent's onSaved callback); editing never touches the reference number. */
 export function AddEditFinancialAssistanceApplicantModal({
-  periodId, existing, onClose, onSaved,
+  periodId, existing, extrasReady, onClose, onSaved,
 }: {
   periodId: string;
   existing: FinancialAssistanceApplicant | null;
+  /** false = the database update for contact number / remarks has not been run yet */
+  extrasReady: boolean;
   onClose: () => void;
   onSaved: (created?: FinancialAssistanceApplicant) => void;
 }) {
@@ -28,7 +30,7 @@ export function AddEditFinancialAssistanceApplicantModal({
     yearLevel: existing.yearLevel, vulnerableSector: existing.vulnerableSector, modeOfApplication: existing.modeOfApplication,
     fatherFirstName: existing.fatherFirstName, fatherMiddleInitial: existing.fatherMiddleInitial, fatherLastName: existing.fatherLastName,
     motherFirstName: existing.motherFirstName, motherMiddleInitial: existing.motherMiddleInitial, motherLastName: existing.motherLastName,
-    contactEmail: existing.contactEmail,
+    contactEmail: existing.contactEmail, contactNumber: existing.contactNumber,
   } : EMPTY_FORM);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -55,7 +57,7 @@ export function AddEditFinancialAssistanceApplicantModal({
 
     setBusy(true);
     if (existing) {
-      const result = await updateFinancialAssistanceApplicant(existing.id, form);
+      const result = await updateFinancialAssistanceApplicant(existing.id, form, extrasReady);
       setBusy(false);
       if (!result.ok) { setError(result.error || "Failed to save changes."); return; }
       onSaved();
@@ -63,9 +65,11 @@ export function AddEditFinancialAssistanceApplicantModal({
       const result = await createFinancialAssistanceApplicant({ periodId, ...form });
       setBusy(false);
       if (!result.ok || !result.id || !result.referenceNumber) { setError(result.error || "Failed to create applicant."); return; }
+      if (result.warning) window.alert(result.warning);
       onSaved({
         id: result.id, periodId, referenceNumber: result.referenceNumber, ...form,
         modeOfApplication: form.modeOfApplication as FaModeOfApplication,
+        contactNumber: result.warning ? "" : form.contactNumber.trim(), remarks: "",
         status: "processing", appliedAt: new Date().toISOString(), approvedAt: null,
       });
     }
@@ -100,7 +104,11 @@ export function AddEditFinancialAssistanceApplicantModal({
               </select>
             </div>
           </div>
-          <F label="Email" type="email" value={form.contactEmail} onChange={v => set("contactEmail", v)} className="mb-3" />
+          <div className="grid grid-cols-2 gap-3 mb-3">
+            <F label="Contact Number" type="tel" value={form.contactNumber} onChange={v => set("contactNumber", v)} disabled={!extrasReady} />
+            <F label="Email" type="email" value={form.contactEmail} onChange={v => set("contactEmail", v)} />
+          </div>
+          {!extrasReady && <p className="-mt-2 mb-3 text-[12px] text-amber-800">The contact number needs the latest database update before it can be saved.</p>}
           <div className="mb-3">
             <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1.5">Father's Complete Name</p>
             <div className="grid grid-cols-3 gap-3">
@@ -159,14 +167,14 @@ export function AddEditFinancialAssistanceApplicantModal({
   );
 }
 
-function F({ label, value, onChange, required, className = "", type = "text" }: {
-  label: string; value: string; onChange: (v: string) => void; required?: boolean; className?: string; type?: string;
+function F({ label, value, onChange, required, className = "", type = "text", disabled }: {
+  label: string; value: string; onChange: (v: string) => void; required?: boolean; className?: string; type?: string; disabled?: boolean;
 }) {
   return (
     <div className={className}>
       <label className="block text-[12.5px] font-semibold text-slate-500 mb-1.5">{label}</label>
-      <input type={type} value={value} onChange={e => onChange(e.target.value)} required={required}
-        className="w-full border border-[#062444]/15 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#0088cc]" />
+      <input type={type} value={value} onChange={e => onChange(e.target.value)} required={required} disabled={disabled} aria-label={label}
+        className="w-full border border-[#062444]/15 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#0088cc] disabled:bg-slate-100" />
     </div>
   );
 }
